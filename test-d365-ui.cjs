@@ -19,6 +19,7 @@ const xml=txt=>({getElementsByTagNameNS(ns,k){
 }});
 Object.assign(ctx,{File,xml,DecompressionStream});
 ctx.GL=fs.readFileSync(path.join(__dirname,'fixtures','d365','gl-entries.csv'),'utf8');
+ctx.TB=fs.readFileSync(path.join(__dirname,'fixtures','d365','trial-balance.csv'),'utf8');
 ctx.fileOf=(name,text)=>({name,size:text.length,text:async()=>text});
 // The GL import screen recognises a D365 export, validates it with the d365-file adapter and stages it via ledger10.
 async function checkD365ui(){
@@ -44,9 +45,34 @@ async function checkD365ui(){
  assert.equal(stageGL10.groups.length,6);
  assert.equal(stageGL10.groups.reduce((n,g)=>n+g.rows.length,0),431);
  assert(stageGL10.groups.every(g=>g.net===0));
+ // Import, remember the D365 company codes, then tie the D365 trial balance to the imported GL
+ $('#glConfirm').checked=true;confirm10();
+ assert.deepEqual({...db.gl10.d365codes},{lkuk:0,fwuk:1});
+ assert.deepEqual({...decodeBook(encodeBook(book)).spaces.find(s=>s.gl10?.d365codes).gl10.d365codes},{lkuk:0,fwuk:1});
+ assert(controls10().includes('Check D365 TB'));
+ tbStart36();await tbFile36(fileOf('trial-balance.csv',TB));
+ h=$('#panel').innerHTML;
+ assert(h.includes('Trial balance ties to the GL'),h.slice(0,500));
+ assert.equal((h.match(/Agreed/g)||[]).length,6);
+ // A TB that disagrees with the GL shows each difference
+ const bad=TB.replace(/^(LKUK,2026-10,603100,Utilities,[^,]+,)([\d.]+),([\d.]+),([\d.-]+)/m,(m,pre,dr,cr,cl)=>pre+(+dr+1).toFixed(2)+','+cr+','+(+cl+1).toFixed(2));
+ assert.notEqual(bad,TB);
+ tbStart36();await tbFile36(fileOf('trial-balance.csv',bad));
+ h=$('#panel').innerHTML;
+ assert(h.includes('3 differences')&&h.includes('GL movement differs from TB')&&h.includes('Opening ≠ prior month closing')&&h.includes('TB does not sum to zero'),h.slice(0,600));
+ assert.equal(tb36.report.diffs.find(d=>d.type==='gl-vs-tb').difference,100);
+ // List-page export for one company and month, named TB-<code>-<period>.csv
+ const nov=TB.split('\r\n').filter(l=>l.startsWith('FWUK,2026-11,')).map(l=>l.split(',').slice(2).join(','));
+ tbStart36();await tbFile36(fileOf('TB-FWUK-2026-11.csv',['Main account,Name,Opening balance,Debit,Credit,Closing balance',...nov].join('\n')));
+ assert($('#panel').innerHTML.includes('Trial balance ties to the GL'));
+ // Unknown company code and invalid TB are reported, not checked
+ tbStart36();await tbFile36(fileOf('TB-ZZUK-2026-11.csv',['Main account,Name,Opening balance,Debit,Credit,Closing balance',...nov].join('\n')));
+ assert($('#panel').innerHTML.includes('Unknown company code ZZUK'));
+ tbStart36();await tbFile36(fileOf('tb.csv','LegalEntity,Period,MainAccount,OpeningBalance,Debit,Credit,ClosingBalance\nLKUK,2026-13,110100,1,0,0,1'));
+ assert($('#panel').innerHTML.includes('D365 trial balance rejected')&&$('#panel').innerHTML.includes('Row 2 · Period'));
  // Non-D365 CSVs still go through the generic mapper untouched
  await file10(fileOf('plain.csv','Date,Account,Voucher,Amount\n01/12/2026,1000,V1,5.00'));
  assert(!$('#panel').innerHTML.includes('Dynamics 365'));
- console.log('D365 GL import screen: recognition, rejection with row-level errors, escaping and staging passed.')
+ console.log('D365 GL import screen and TB tie-out: recognition, rejection, escaping, staging, company codes, agreed and differing TBs passed.')
 }
 vm.runInContext('('+(checkD365ui).toString()+')()',ctx).catch(e=>{console.error(e);process.exitCode=1})
