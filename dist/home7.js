@@ -15,6 +15,7 @@ function tip7(t){
  if(t.map9&&!t.activeFile)return 'Upload this month’s workbook and check the mapped cells.';
  if(ppPending(t))return 'Check the pending invoices before submitting.';
  if(unexplained(t))return 'Resolve or explain the '+gbp(Math.abs(unexplained(t)))+' difference.';
+ if(openPoints(t).length)return openPoints(t).length+' open review note'+(openPoints(t).length>1?'s':'')+' to answer and clear.';
  if(t.phase===2)return 'Check the evidence and approve or return.';
  if(t.code&&(t.source===null||t.gl===null))return 'Add the missing reconciliation balance.';
  return t.phase===0?'Start the task and attach supporting evidence.':'Check the evidence and submit for review.'
