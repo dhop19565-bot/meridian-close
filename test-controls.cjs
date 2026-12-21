@@ -71,5 +71,53 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
    assert.throws(()=>createHandler({read(){},save(){}},'', 'localhost',{},{MERIDIAN_ACCESS_FILE:access}),/access file/)
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+
+ // Server-enforced sign-off: only the assigned reviewer, bound to the signed-in login, can approve
+ const dir2=fs.mkdtempSync(path.join(os.tmpdir(),'meridian-approvals-'));
+ try{
+  const store=database(dir2),w0=core.decodeBook(store.read().data).spaces[0],ws=w0.studio.id,people=w0.people;
+  const tasks=w0.months[w0.period].tasks,target=tasks.find(t=>t.phase===2&&t.owner!==t.reviewer);
+  const reviewer=people[target.reviewer],other=people.find((n,i)=>i!==target.reviewer&&i!==target.owner);
+  const accts=[{login:'rev',person:reviewer},{login:'oth',person:other},{login:'anon'}].map(a=>({...a,role:'editor',workspace:ws,passwordHash:hashPassword('approval-password-123456')}));
+  const access=path.join(dir2,'access.json');fs.writeFileSync(access,JSON.stringify(accts));
+  const handler=createHandler(store,'<html><script id="local4" type="application/json">null</script></html>','localhost',{},{MERIDIAN_ACCESS_FILE:access});
+  const auth=l=>'Basic '+Buffer.from(l+':approval-password-123456').toString('base64');
+  async function req(login,method='GET',url='/',body=''){
+   const res={writeHead(code){this.code=code},end(text){this.text=text}};
+   const session=login&&method!=='GET'?meta(await req(login)).session:'';
+   await handler({headers:{host:'localhost',authorization:auth(login),'x-meridian':session,'content-type':'application/json','if-match':String(store.read().version)},url,method,async *[Symbol.asyncIterator](){yield Buffer.from(body)}},res);return res
+  }
+  const meta=r=>JSON.parse(r.text.match(/id="local4" type="application\/json">([^<]*)</)[1]);
+  // Load the scoped workspace as a login, change it, save it as that login
+  async function attempt(login,change){
+   const book=core.decodeBook(meta(await req(login)).data),w=book.spaces[0];
+   change(w,w.months[w.period].tasks);
+   return req(login,'POST','/state',core.encodeBook(book))
+  }
+  const pick=ts=>ts.find(t=>t.id===target.id);
+  const refused=async(login,change,rule)=>{
+   const r=await attempt(login,change);
+   assert.equal(r.code,403,rule);assert.match(JSON.parse(r.text).reason,/\w/);
+   const last=store.auditRows(1)[0];assert.equal(last.action,'approval refused');assert.equal(JSON.parse(last.detail).rule,rule)
+  };
+  await refused('oth',(w,ts)=>{pick(ts).phase=3},'not-reviewer');
+  await refused('anon',(w,ts)=>{pick(ts).phase=3},'no-identity');
+  await refused('rev',(w,ts)=>{const t=pick(ts);t.phase=3;t.owner=t.reviewer},'self-approval');
+  await refused('oth',(w,ts)=>{const t=pick(ts);t.phase=3;t.reviewer=people.indexOf(other)},'reassigned-on-approval');
+  await refused('rev',(w,ts)=>{ts.push({...structuredClone(pick(ts)),id:999,phase:3})},'created-approved');
+  // The assigned reviewer can approve; the approval is audited with preparer and reviewer
+  const ok=await attempt('rev',(w,ts)=>{pick(ts).phase=3});
+  assert.equal(ok.code,200,ok.text);
+  const appr=store.auditRows(5).find(r=>r.action==='task approved');
+  assert.equal(appr.login,'rev');assert.deepEqual([JSON.parse(appr.detail).reviewer,JSON.parse(appr.detail).preparer],[reviewer,people[target.owner]]);
+  assert.equal(pick(core.decodeBook(store.read().data).spaces[0].months[w0.period].tasks).phase,3);
+  // Once approved, the evidence cannot change without reopening
+  await refused('rev',(w,ts)=>{pick(ts).gl=(pick(ts).gl||0)+1},'edited-after-approval');
+  // Unrelated edits by anyone still save
+  assert.equal((await attempt('oth',(w,ts)=>{const t=ts.find(t=>t.phase<2);t.desc=(t.desc||'')+' note'})).code,200);
+  assert(store.auditVerify().ok);
+  store.close()
+ }finally{fs.rmSync(dir2,{recursive:true,force:true})}
+ console.log('Server-side sign-off: reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
  console.log('Worker controls: scrypt passwords, sign-in audit, lockout, save audit with content hash, append-only triggers and hash-chain tamper detection passed.')
 })().catch(e=>{console.error(e);process.exit(1)});

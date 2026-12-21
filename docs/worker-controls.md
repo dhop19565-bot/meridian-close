@@ -25,4 +25,16 @@ Every worker database has an `audit` table:
 - Recorded events: `sign-in failed` (with the attempted login, never the password), `write refused` (viewer), `save refused` (outside workspace), `save conflict`, `state saved` (login, workspace, new version, size and SHA-256 of the saved state) and `ledger read` (D365 period pulled).
 - `node worker.cjs --audit [n]` shows the latest entries. `node worker.cjs --audit-verify` checks the chain and exits non-zero if it is broken.
 
-[Certain] What this does not do yet: approvals are still decided in the browser and saved as part of the workspace state. The worker records who saved, but it does not yet check that an approver is not the preparer. See HANDOVER.md for the next step.
+## Close task sign-off (enforced by the worker)
+
+Link each login to a team member with `"person": "Maya Patel"` (it must match a name in the workspace's people). When the access file is in use, every save is compared with the stored workspace, and the whole save is refused (HTTP 403, with the reason shown in the app) if a close task:
+
+- becomes approved but the signed-in person is not its assigned reviewer (`not-reviewer`), or the login has no linked person (`no-identity`)
+- becomes approved with the same preparer and reviewer (`self-approval`)
+- has its preparer or reviewer changed in the same save as its approval (`reassigned-on-approval`)
+- is created already approved (`created-approved`)
+- was approved and its preparer, reviewer, company, account, balances or evidence change without being reopened first (`edited-after-approval`)
+
+Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.
+
+Not covered yet: journal sign-off (journal17), register approvals (register27) and posting requests (posting25) are still browser-side. Without an access file (local demo mode), nothing is enforced.

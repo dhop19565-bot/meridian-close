@@ -33,12 +33,16 @@ async function push4(){
   while(queued4){
    const data=queued4;queued4='';
    const response=await fetch('/state',{method:'POST',headers:{'Content-Type':'application/json','X-Meridian':service4.session,'If-Match':String(service4.version)},body:data});
+   if(response.status===403){
+    const reason=(await response.json().catch(()=>null))?.reason;
+    if(reason)throw Object.assign(Error(),{refused:'Not saved. '+reason+' Reload to discard these changes.'})
+   }
    if(!response.ok)throw Error();
    service4.version=(await response.json()).version
   }
- }catch{
+ }catch(e){
   failure4=true;temporary=true;
-  render();toast('Save conflict. Export a snapshot before reloading.')
+  render();toast(e?.refused||'Save conflict. Export a snapshot before reloading.')
  }finally{busy4=false}
 }
 
