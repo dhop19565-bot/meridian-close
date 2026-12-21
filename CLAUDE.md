@@ -1,44 +1,6 @@
-# Meridian Close developer instructions
+# Claude Code instructions
 
-@HANDOFF.md
+All build, test and convention guidance lives in AGENTS.md, shared with Codex and ChatGPT. Do not duplicate it here.
 
-This is Darcy’s UK month-end close product. A finance team can manage companies, trial balances, evidence, invoice checks, approvals and client-built apps. Keep it usable by a management accountant without code. Keep GBP amounts readable, contrast strong and the next action obvious. Follow the user's latest request. The suggested next release in the handover is a fallback.
-
-## Start or resume every run
-
-1. From this project folder run `python3 handoff.py status`. Read HANDOFF.md and inspect any changed paths it reports. Check git status if available. Compare actual files with the saved plan. Keep edits made after the checkpoint. A source ZIP may have no Git history.
-2. If verification was interrupted or failed, rerun `python3 build.py` to reproduce it. For an interrupted feature, resume the recorded step in the same version. Do not increment for a retry.
-3. Before changes record intent, for example `python3 handoff.py begin --goal "Stage mapped workbooks for review" --next "Write a duplicate import test in test-v36.cjs"`. Add `--version 36` only when starting the next release from completed V35. VERSION is the release number. The output names, worker and browser storage key follow it. A new number starts separate browser storage. Preserve prior data and explain migration implications.
-4. After each meaningful change, before a long operation and before stopping, run `python3 handoff.py checkpoint --done "What works and which files changed" --next "Exact unfinished step with file and test" --blocker "Known limitations or failures"`. Use real details. Omit --blocker to keep existing limits and pass an empty string to clear a resolved blocker. Never put confidential data or tokens in handovers.
-5. The commands update progress.json and HANDOFF.md and create a source-only checkpoint ZIP under build/. Keep the working folder. If interrupted on a different machine, transfer the newest project folder or ZIP with the user's permission. A previously downloaded release cannot contain later unsaved edits. No agent starts automatically.
-6. At completion record what shipped and the next proposed step in a checkpoint. Then run `python3 build.py`. Python 3.10+ and Node.js 24+ are needed. No npm install is required. The build discovers test*.cjs, runs all suites in an isolated copy, records results and packages the latest handover. Failures preserve the last good release and write a checkpoint. Fix the first failure and rebuild. A green build only covers the tests. Check the visible flow in a browser when available.
-7. Deliver the numbered standalone HTML for users and the matching Worker ZIP for future development. Include the limits, the first demo action and any untested integration. Keep both files together. Never overwrite older numbered releases when creating a new one.
-
-## V35 direction
-
-Darcy wants the whole Numeric product range. Treat the public catalogue as a scope target and maintain the evidence in dist/coverage35.js. Distinguish narrow working flows, integrations requiring live verification and unavailable capabilities. Never certify parity from a test count. Preserve the separate close product, evidence linkage and internal-only pack. The versioned release is cumulative.
-
-- dist/control30.js groups the Finance desk and runs GL monitors. dist/adjust16.js dispatches the longest matching module ID. Add new scripts in index.html before app.js and in test.cjs and test-v3.cjs. Register a module and a tab in tabs30. Keep numeric views used in legacy tests stable.
-- dist/posting25.js guards adjustment exports. dist/support26.js handles open items. dist/register27.js owns shared approvals, contract terms, schedules and billing. dist/property28.js, debt29.js and schedules35.js register calculators. Add each register to routes35 and test review transitions. dist/usage35.js reconciles events and extends the overview.
-- dist/bank31.js links bank and ledger movements. dist/matrix32.js controls bilateral openings, splits and suggestions. dist/reports33.js contains dimensional views. dist/setup34.js starts separate workspaces. dist/pack24.js includes the new evidence. worker.cjs adds priority ranking, SQLite state recovery and the optional read-only MCP process. Test CLI changes with disposable databases only.
-- For V36 start with a balanced, append-only GBP journal sandbox. Test rejection of imbalances, repeated IDs, self-approval, locked periods and cross-workspace requests. Include separately approved reversals and TB proof. Keep experimental books separate from imports and never push to an external system. Use the latest user direction if it changes.
-
-## Source map
-
-- Edit dist/ directly. The numbered HTML is generated. dist/index.html sets script order. dist/app.js handles navigation, dialogs, actions and browser storage. dist/style.css holds responsive and contrast rules. dist/home7.js contains the overview and next steps.
-- dist/model.js contains balances, review state and dependencies. dist/planning.js and dist/views.js handle workspaces, CSV imports and snapshots. dist/register.js handles the browser vault, ZIP/XML export and stored state.
-- dist/excel.js reads XLSX. dist/evidence9.js owns range checks, rollover and app-linked support. dist/workpapers9.js contains the hub, mapping panels and Excel exports. dist/prepay.js and dist/prepay-ui.js handle schedules and invoices. Start with test-v9.cjs and test-excel.cjs.
-- dist/ledger10.js parses transaction exports. dist/ledger-ui10.js contains staging, preview, column mapping, storage preflight and the manual workbook refresh. dist/analysis11.js groups by entity, month and account or voucher, checks exceptions and provides drill-downs. dist/investigate12.js handles task linkage, trial balance comparison, Excel export and reopening on replacement. dist/variance13.js stores arithmetic explanations and explicitly flags stale commentary. Run test-v10.cjs through test-v13.cjs when changing these modules.
-- GL data sits in workspace.gl10. A transaction import replaces complete company months and records control totals. GL drill-down uses a separate selected period. Never assign movement to a closing balance. Keep evidence, review and role guards intact. The local parser also stages manual Dynamics refreshes. The watch feature is browser-session only.
-- dist/watch14.js monitors linked files, desk15.js handles local GL questions and adjust16.js registers Finance desk modules. journal17.js controls adjustment sign-off, inter18.js handles matching, report19.js handles P&L, access20.js displays the worker scope, sync21.js retrieves posted ledger lines, group22.js models group eliminations, cash23.js projects weekly balances, pack24.js compiles local ZIPs. See README.md and test-v14.cjs through test-v24.cjs. Preserve the offline Close lab and test exports without first navigating to GL.
-- The user specifically excluded building an auditor portal. Keep the pack an internal download only. No automatic ERP postings. Demo profiles remain simulated. Optional worker access uses login-scoped workspace views with editor/viewer server checks. Never package real settings or secrets.
-- dist/schema8.js, dist/builder8.js and dist/apps8.js handle custom fields, records and approvals. dist/engine.js runs rules. dist/flow.js, dist/canvas.js, dist/natural.js, dist/composer.js, dist/reviews.js, dist/agent7.js and dist/studio.js cover automation design and review.
-- worker.cjs provides the optional local SQLite worker, CSV intake, AI and Dynamics adapters. dist/bridge.js synchronises with it. Keep shared modules free of browser dependencies and include them in the worker's shared list where required. Check README.md for start commands and optional settings.
-- handoff.py controls the package file list. New flat dist/ files and root test*.cjs are discovered automatically. Add any other necessary files explicitly. Never package real client data, credentials, local-data, private config or environment files. Only put public source assets in dist/ and vendor/.
-
-## Invariants
-
-- Keep the standalone demo functional offline. Use fictional fixtures. Roles are simulated and local storage is mutable. No live posting or sending data to external services without the user's explicit authorisation.
-- Use integer pennies, distinguish missing from zero, scope by entity and month, keep signed evidence and versions, require a separate reviewer, and reopen affected sign-offs if inputs change. Rollover may reuse mapping rules. Prior-period values alone cannot substantiate a fresh period.
-- AI can propose treatments for review. Keep reasoning and evidence visible, reject duplicate imports and guard against changed inputs during preview. Retain formula-cache warnings, worksheet bounds, safe XML parsing and original files. Escape user-entered text.
-- Keep new tests deterministic. Cover rejection and recovery paths, working examples, prior versions and persistence. Run the complete checks after edits. Preserve existing user changes.
+@AGENTS.md
+@HANDOVER.md

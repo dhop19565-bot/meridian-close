@@ -68,7 +68,7 @@ Open **Finance desk → Open Close lab** in the standalone file. It creates or r
 
 ## Continue development in Claude Code or Codex
 
-Extract the latest Worker ZIP into a new folder and open that folder as the project. Keep your working folder between sessions. Read CLAUDE.md and HANDOFF.md. Run `python3 handoff.py status` to identify any edits after the last checkpoint. Ask the coding agent to resume at the first unfinished step. Run `python3 build.py` with Python 3.10+ and Node 24+ to test and create the new standalone app and source ZIP in build/. The root HTML in a downloaded ZIP is the previous packaged copy until rebuilt. Open the newest build output after editing.
+The source lives in git. Clone the repository, then read AGENTS.md (instructions for every coding agent) and HANDOVER.md (current state and next step). Run `python3 build.py` with Python 3.10+ and Node 24+ to test and create the standalone app and source ZIP in build/. Update HANDOVER.md in every pull request.
 
 ## General ledger analysis in V10–V13
 

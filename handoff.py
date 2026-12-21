@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent
 STATE = ROOT/'progress.json'
 VERSION = ROOT/'VERSION'
 DOCS = ['progress.json', 'HANDOFF.md']
-INCLUDE = ['VERSION', 'README.md', 'CLAUDE.md', 'AGENTS.md', 'build.py', 'handoff.py',
+INCLUDE = ['VERSION', 'README.md', 'CLAUDE.md', 'AGENTS.md', 'HANDOVER.md', 'build.py', 'handoff.py',
            'worker.cjs', 'Start_Meridian.command', 'sample-expenses.csv', 'config.example.json']
 
 def version():
@@ -20,6 +20,8 @@ def sources():
     files.extend(ROOT.glob('test*.cjs'))
     files.extend((ROOT/'dist').glob('*.*'))
     files.extend((ROOT/'vendor').glob('*.*'))
+    for folder in ('tools', 'docs', 'fixtures'):
+        files.extend((ROOT/folder).rglob('*.*'))
     return sorted(str(f.relative_to(ROOT)) for f in files if f.is_file()
                   and not f.name.startswith('.') and not f.is_symlink())
 

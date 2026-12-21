@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  name-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Block employer and client names (files and commit messages)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 tools/check_names.py --log "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          else
+            python3 tools/check_names.py --log HEAD
+          fi
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # build.py renders the standalone HTML and runs every root test*.cjs against it.
+      - name: Build and run all test suites
+        run: python3 build.py build
+      - name: Upload built app
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meridian-close-build
+          path: |
+            build/*.html
+            build/*.zip
+          if-no-files-found: ignore
+          retention-days: 14
