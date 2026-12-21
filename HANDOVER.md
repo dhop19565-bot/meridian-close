@@ -44,6 +44,19 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Bank rec agent with its own sign-in (Claude Code, branch claude/project-thread-bz5igd)
+
+- Guide: docs/agents.md. Rules in dist/bankrec51.js, server checks and the agent process in agents.cjs, screen in Organiser > Agents.
+- New access role `agent`. `reviewAgent` works out everything the agent may change and refuses any other difference. It re-runs `feed31` on the server, so keep dist/bank31.js free of browser code and update the whitelist if `feed31` or `act` start writing new task fields.
+- `w.agents50` lists team positions that are agents. Only `--add-agent` changes it on a signed-in workspace. An agent can never be a reviewer (`notAgent`, and `agent-reviewer` on the server).
+- Questions go to the reviewer as review notes, which already block approval.
+- AI is optional and off. It reuses the OpenAI settings. The worker holds the key and makes the call (`/bank-ai`), so the agent never sees it.
+- Darcy asked about NVIDIA NOCA. Decision: adopt three of its ideas (separate planner, executor and assessor; keys out of the agent's reach; every action recorded, with approval before risky steps) and do not add NOCA.
+- A bank statement import can now include the closing balance.
+- Next: the pre-reviewer agent, then preparers for intercompany, accruals and flux.
+- Untested: any live model, and real bank statement wording.
+- Tests: test-bank-agent.cjs. Also run in Chromium against the worker, from agent run to human approval.
+
 ### 2026-12-21: Month-end organiser (Claude Code, branch claude/project-thread-bz5igd)
 
 - First stage of the close agents Darcy asked for: an organiser, then a bank rec agent under its own sign-in. A pre-reviewer and more preparers are later stages. People keep every approval.

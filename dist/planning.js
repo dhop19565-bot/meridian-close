@@ -53,6 +53,7 @@ function alerts(tasks,config,now=today()){
 function reassign(m,t,by,to){
  const role=t.phase===2?second(t)!==null&&t.first44?'reviewer2':'reviewer':'owner',others=['owner','reviewer','reviewer2'].filter(k=>k!==role).map(k=>t[k]);
  if(t.phase===3||!team[to]||others.includes(to)||to===t[role])throw Error('Choose another person. The reviewer and preparer must differ.');
+ if(role!=='owner')notAgent(to);
  const previous=t[role];
  t[role]=to;
  note(m,t,by,(role==='owner'?'Preparation':'Review')+' reassigned from '+team[previous]+' to '+team[to]);

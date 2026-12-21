@@ -3,6 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http=require('node:http'),{randomUUID}=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
+const {engine,reviewAgent,isAgent,runBank,askOpenAI,hasAI,cleanLines}=require('./agents.cjs');
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
 const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,needsSecond,rolesClash,testFault43,locked,monthSeal,lockProblems,assignee,waiting,holidays})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
@@ -149,7 +150,7 @@ function database(dir){
  person: the team member the signed-in login is bound to (access file "person"), or null.
  fileInfo: looks up a stored supporting file's workspace and SHA-256 by ID.
 */
-function reviewChanges(before,after,person,fileInfo=()=>null){
+function reviewChanges(before,after,person,fileInfo=()=>null,role='editor'){
  const approvals=[],violations=[];
  // Identity comes from the stored team list. Owners and reviewers are positions in it, so a save that edits it could change who they are.
  const people=before?.people||[],me=people.indexOf(person);
@@ -221,6 +222,15 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
  reviewPrepayments(before,after,people,me,approvals,violations);
  reviewRuns(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
+ // Agents: the list only changes on the server, none of them reviews, and what one saves is checked against a much shorter list.
+ if(JSON.stringify(before?.agents50||[])!==JSON.stringify(after.agents50||[]))violations.push({rule:'agents-changed',message:'Agents are added on the server.'});
+ for(const [p,m] of Object.entries(after.months||{}))for(const t of m.tasks||[])for(const k of ['reviewer','reviewer2'])if(isAgent(before,t[k]??-1)&&old.get(p+'/'+t.id)?.[k]!==t[k])violations.push({period:p,task:t.id,name:t.name,rule:'agent-reviewer',message:p+' · '+t.name+': an agent cannot review. Choose a person.'});
+ for(const k of ['adjust16','journals36','schedules27','requests42']){
+  const had=new Map((before?.[k]||[]).map(r=>[r.uid,r]));
+  for(const r of after[k]||[])if(['reviewer','reviewer2'].some(q=>isAgent(before,r[q]??-1)&&had.get(r.uid)?.[q]!==r[q]))violations.push({record:k,uid:r.uid,rule:'agent-reviewer',message:'An agent cannot review. Choose a person.'})
+ }
+ if(role==='agent'&&!isAgent(before,me))violations.push({rule:'agent-unknown',message:'This agent is not on the team. Add it with --add-agent.'});
+ else if(isAgent(before,me)){approvals.length=0;reviewAgent(before,after,me,approvals,violations)}
  return {approvals,violations}
 }
 // Locked months: nothing in them changes. Only the close lead locks, unlocks (latest first, with a reason) or hands over the lead role.
@@ -572,7 +582,7 @@ const signInPage=message=>`<!doctype html><html lang="en"><head><meta charset="u
 function createHandler(store,html,host,info,env=process.env,transport=fetch,config={}){
  const session=randomUUID(),restricted=env.MERIDIAN_ACCESS_FILE;
  const accounts=restricted?JSON.parse(fs.readFileSync(restricted,'utf8')):null;
- if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||u.person!=null&&(typeof u.person!=='string'||!u.person.trim())||/[:\s]/.test(u.login)||!['editor','viewer'].includes(u.role)||(u.passwordHash?!/^scrypt\$/.test(u.passwordHash):typeof u.password!=='string'||u.password.length<16))||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
+ if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||u.person!=null&&(typeof u.person!=='string'||!u.person.trim())||/[:\s]/.test(u.login)||!['editor','viewer','agent'].includes(u.role)||u.role==='agent'&&!u.person||(u.passwordHash?!/^scrypt\$/.test(u.passwordHash):typeof u.password!=='string'||u.password.length<16))||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
  const sessions=new Map((accounts||[]).map(a=>[a.login,randomUUID()]));
  if(accounts?.some(a=>!a.passwordHash))console.warn('Access file contains plain-text passwords. Replace each "password" with "passwordHash" from node worker.cjs --hash-password.');
  const log=(action,detail)=>{try{store.audit?.(action,detail)}catch(e){console.error('Audit write failed: '+e.message)}};
@@ -636,8 +646,10 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
      res.writeHead(204,{'Set-Cookie':setCookie('',0),'Cache-Control':'no-store'});res.end();return
     }
     if(req.url!=='/version'&&!(req.url==='/state'&&req.method==='GET'))current.seen=now();
-    access={login:who.login,workspace:who.workspace,role:who.role,person:typeof who.person==='string'?who.person:null};
+    access={login:who.login,workspace:who.workspace,role:who.role,person:typeof who.person==='string'?who.person:null,...(who.role==='agent'&&{ai:hasAI(env)})};
     if(access.role==='viewer'&&req.method!=='GET'){log('write refused',{login:who.login,workspace:who.workspace,path:req.url.slice(0,40),reason:'viewer'});return send(403)}
+    // An agent can read and save its workspace. The other routes reach files, the ERP and AI services, which it does not need.
+    if(access.role==='agent'&&!['/','/state','/version','/bank-ai'].includes(req.url)){log('agent refused',{login:who.login,workspace:who.workspace,rule:'agent-route',path:req.url.slice(0,40)});return send(403)}
    }
    const scoped=()=>{
     const snap=store.read();if(!access)return snap;
@@ -660,6 +672,15 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     if(workspace!==config.workspace||!core.decodeBook(scoped().data).spaces.some(w=>w.studio?.id===workspace&&w.months[period]))return send(403);
     log('ledger read',{login:access?.login,workspace,period:String(period).slice(0,7)});
     return send(200,await d365(config.generalLedger,env,transport,period))
+   }
+   // The bank rec agent's one question to a model. The key stays here, only leftover lines go out, and every call is recorded.
+   if(req.url==='/bank-ai'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
+    if(access?.role!=='agent'||!hasAI(env))return send(403);
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>64000)return send(413);chunks.push(chunk)}
+    const asked=cleanLines(JSON.parse(Buffer.concat(chunks).toString('utf8'))),facts={login:access.login,workspace:access.workspace,model:env.OPENAI_MODEL,bank:asked.bank.length,ledger:asked.ledger.length,sha256:sha256(JSON.stringify(asked))};
+    try{const reply=await askOpenAI(env,transport,jsonCall)(asked);log('agent asked AI',{...facts,result:'answered',matches:reply?.matches?.length??0});return send(200,reply)}
+    catch(e){log('agent asked AI',{...facts,result:'failed'});return send(502,{reason:String(e.message).slice(0,120)})}
    }
    if(req.url==='/priorities'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
     if(!info.ai||!optAI(env)||!env.OPENAI_API_KEY||!env.OPENAI_MODEL)return send(403);
@@ -723,9 +744,9 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
      const full=core.decodeBook(store.read().data);
      const idx=full.spaces.findIndex(w=>w.studio?.id===access.workspace);
      if(idx<0)return send(403);
-     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person,store.fileInfo);
+     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person,store.fileInfo,access.role);
      if(review.violations.length){
-      for(const v of review.violations.slice(0,20))log('approval refused',{login:access.login,workspace:access.workspace,...v});
+      for(const v of review.violations.slice(0,20))log(access.role==='agent'?'agent refused':'approval refused',{login:access.login,workspace:access.workspace,...v});
       return send(403,{reason:review.violations.slice(0,5).map(v=>v.message).join(' ')})
      }
      approved=review.approvals;
@@ -765,6 +786,19 @@ if(require.main===module){
   let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',d=>input+=d).on('end',()=>{try{console.log(hashPassword(input.replace(/\r?\n$/,'')))}catch(e){console.error(e.message);process.exitCode=1}});return
  }
  if(process.argv[2]==='--mcp'){mcp35(dir,process.env.MERIDIAN_MCP_WORKSPACE);return}
+ // The agent never opens the database. It signs in to the running worker, so the worker's rules and audit log apply to it.
+ if(process.argv[2]==='--bank-agent'){
+  const env=process.env;
+  const visit=async()=>{
+   try{
+    const did=await runBank({base:'http://127.0.0.1:4873',login:env.MERIDIAN_AGENT_LOGIN||'',password:env.MERIDIAN_AGENT_PASSWORD||'',core});
+    for(const d of did)console.log([d.period,d.company,d.task,d.status,d.stopped||(d.matched+' matched, '+d.notes+' questions raised')].join(' · '));
+    if(!did.length)console.log('Nothing new to prepare.')
+   }catch(e){console.error(e.message);if(!process.argv.includes('--watch'))process.exitCode=1}
+   if(process.argv.includes('--watch'))setTimeout(visit,15*60000)
+  };
+  visit();return
+ }
  const store=database(dir);
  if(process.argv[2]==='--history'){console.table(store.history());store.close();return}
  // For a lead who has left or has no login. Everyone else hands the role over in Workspace settings.
@@ -775,6 +809,16 @@ if(require.main===module){
    const from=w.people[w.lead];w.lead=i;
    if(!store.save(core.encodeBook(book),row.version))throw Error('Someone saved at the same time. Run it again.');
    store.audit('lead set',{workspace:w.studio.id,from,to:w.people[i]});console.log('Close lead is now '+w.people[i]+'. Restart the worker if it is running.')
+  }catch(e){console.error(e.message);process.exitCode=1}finally{store.close()}
+  return
+ }
+ if(process.argv[2]==='--add-agent'){
+  try{
+   const row=store.read(),book=core.decodeBook(row.data),w=book.spaces.find(w=>w.studio?.id===process.argv[3]);
+   if(!w||!process.argv[4])throw Error('Use --add-agent "<workspace id>" "<agent name>".');
+   engine().addAgent(w,process.argv[4]);
+   if(!store.save(core.encodeBook(book),row.version))throw Error('Someone saved at the same time. Run it again.');
+   store.audit('agent added',{workspace:w.studio.id,name:process.argv[4]});console.log(process.argv[4]+' added. Give it a login with "role":"agent" and "person":"'+process.argv[4]+'", then restart the worker.')
   }catch(e){console.error(e.message);process.exitCode=1}finally{store.close()}
   return
  }

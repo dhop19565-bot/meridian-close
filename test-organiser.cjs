@@ -29,20 +29,22 @@ function checkOrganiser(){
  const text=message50(db,plan,chase50(plan)[1]);assert(text.includes('T1')&&text.includes('holding up 2 other tasks')&&!text.includes('T3'));
  // An agent is never chased
  db.agents50=[0];same(chase50(plan50(db,p,'2027-01-06')).map(c=>c.who),[1]);delete db.agents50;
+ db.agents50=[0];same(chase50(plan50(db,p,'2027-01-11'),db.lead).map(c=>c.who).sort(),[1,db.lead]);
+ Object.assign(m.tasks[0],{agent50:{stopped:'import the statement.'}});same(turn50(db,m.tasks[0]),{who:db.lead,what:'The agent stopped: import the statement'});delete m.tasks[0].agent50;delete db.agents50;
  // Whose turn it is
- const t=m.tasks[4];raisePoint(m,t,1,0,'Why?');same([turn50(t).who,turn50(t).what],[0,'Answer the review note']);
- replyPoint(m,t,0,t.points38[0].uid,'Because');assert.equal(turn50(t).who,1);
+ const t=m.tasks[4];raisePoint(m,t,1,0,'Why?');same([turn50(db,t).who,turn50(db,t).what],[0,'Answer the review note']);
+ replyPoint(m,t,0,t.points38[0].uid,'Because');assert.equal(turn50(db,t).who,1);
  // Two notes: one waiting for each side. The reviewer goes first.
- raisePoint(m,t,1,0,'And this?');assert.equal(turn50(t).who,1);
- const r=mk(7,at,[],{code:1000,gl:100});same(turn50(r).what,'Add the missing balance');r.source=50;assert(turn50(r).what.includes('£0.50'));r.hold=true;assert(turn50(r).what.includes('sent back'));
+ raisePoint(m,t,1,0,'And this?');assert.equal(turn50(db,t).who,1);
+ const r=mk(7,at,[],{code:1000,gl:100});same(turn50(db,r).what,'Add the missing balance');r.source=50;assert(turn50(db,r).what.includes('£0.50'));r.hold=true;assert(turn50(db,r).what.includes('sent back'));
  // Finishing the first task frees the next
  m.tasks[0].phase=3;plan=plan50(db,p,at);assert(plan.ready.some(r=>r.t.id===2));
  // It changes nothing, and the screen renders every tab with names escaped
  m.tasks[3].name='<b>x</b>';m.tasks[0].phase=0;const before=JSON.stringify(db);action('nav:14');
- for(let i=0;i<4;i++){handle50('View',i);const h=body50();assert(!h.includes('<b>x</b>'));assert(h.includes('cannot work'))}
+ for(let i=0;i<5;i++){handle50('View',i);const h=body50();assert(!h.includes('<b>x</b>'));assert(h.includes('cannot work'))}
  for(const c of chase50(plan50(db,p)))handle50('Message',c.who);
  assert.equal(JSON.stringify(db),before);
- m.tasks=[];for(let i=0;i<4;i++){handle50('View',i);assert(body50().includes('surface empty'))}
+ m.tasks=[];for(let i=0;i<5;i++){handle50('View',i);assert(body50().includes('surface empty'))}
  console.log('Organiser: order, needed-by dates, blockers, turns, chasing, impossible dates and read-only screen passed.')
 }
 vm.runInContext('('+checkOrganiser.toString()+')()',ctx)
