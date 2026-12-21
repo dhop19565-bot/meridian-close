@@ -66,7 +66,7 @@ function open17(i){
  ${can?area('reply17','Review note')+`<div class="tools">${btn15('Return','JReturn:'+i)}${stale17(r)?'':btn15('Approve','JApprove:'+i,'check','primary')}</div>`:r.status==='submitted'?btn15('Switch to '+team[r.reviewer],'JSwitch:'+i,'people'):`<p>${esc(r.decision)} · ${esc(team[r.reviewer])}</p>`}</div>`)
 }
 function handle17(a,x){
- if(a==='Export')return export25();
+ if(a==='Export')return exportBox25();
  const r=db.adjust16[+x];if(!period17().includes(r))throw Error('Select the original scope.');
  if(a==='Retire'){
   const reason=val('retire17').trim();

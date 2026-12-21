@@ -1,6 +1,6 @@
 # D365 Finance journal file
 
-Finance desk → Journals → Export → **Download D365 file** creates a CSV for the **General journal** data entity (`LedgerJournalEntity`). It follows Microsoft's published fields and has not been tested against a live D365 environment. Try it in a sandbox first.
+Finance desk → Journals → Export → **Download D365 file** (or Approvals → Export for suggested accruals and deferrals) creates a CSV for the **General journal** data entity (`LedgerJournalEntity`). It follows Microsoft's published fields and has not been tested against a live D365 environment. Try it in a sandbox first.
 
 | Column | Content |
 | --- | --- |
@@ -25,6 +25,13 @@ Finance desk → Journals → Export → **Download D365 file** creates a CSV fo
 5. Review and post in D365. A reversal is a separate journal dated the first of next month, so post it when that month is open.
 
 Keep the reference at the start of the line text. Meridian uses it to confirm the posting after the next GL import. It compares main accounts and amounts, not dimensions.
+
+## Suggested accruals and deferrals
+
+- An accrual is exported with its reversal. A deferral has no reversal, because the prepayment schedule releases it.
+- Enter the prepayment account your D365 uses. Meridian's own `1200` is only the default.
+- The lines carry main accounts without dimensions. If your account structure requires dimensions, set defaults in D365 or add them to `ACCOUNTDISPLAYVALUE` before importing.
+- Finance desk → Posting control confirms them from the reference in the description after the next GL import.
 
 The General journal entity does not support intercompany transactions.
 
