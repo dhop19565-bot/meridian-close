@@ -14,7 +14,7 @@ const autos43={
  separate:{label:'A different person reviewed it',on:['recs','tasks','journals'],run:x=>x.t?!rolesClash(x.t.owner,x.t.reviewer,second(x.t)):x.r.owner!==x.r.reviewer},
  ontime:{label:'It was approved by its due date',on:['recs','tasks'],run:x=>{const d=task39(x.m,x.t).done;return !!d&&d<=x.t.due}},
  support:{label:'It has a support reference or file',on:['recs','tasks','journals'],run:x=>x.t?!!(x.t.proof?.trim()||x.t.files?.length):!!(x.r.basis?.trim()||x.r.files?.length)},
- agrees:{label:'The balances agree, or open items explain the difference',on:['recs'],run:x=>unexplained(x.t)===0},
+ agrees:{label:'The balances agree, or open items explain all of the difference',on:['recs'],run:x=>residual(x.t)===0},
  balanced:{label:'Debits equal credits',on:['journals'],run:x=>sum9(x.r.lines.map(l=>l.v))===0},
  locked:{label:'The month was locked',on:['months'],run:x=>!!x.m.lock38}
 };
