@@ -124,7 +124,7 @@ const locked=(w,p)=>!!w.months[p]?.lock38;
 function monthSeal(w,p){
  const {lock38,lockLog38,...m}=w.months[p],of=(list,k='p')=>(list||[]).filter(r=>r[k]===p),pick=(o,test)=>Object.entries(o||{}).filter(([k])=>test(k)).sort(([a],[b])=>a<b?-1:1);
  return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.match41),of(w.requests42),of(w.fx46),of(w.tb48),of(w.elim48),w.rates46?.[p]??null,of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
-  pick(w.gl10?.data,k=>k.endsWith('/'+p)),pick(w.gl10?.notes,k=>k.startsWith('["'+p+'"'))])
+  pick(w.gl10?.data,k=>k.endsWith('/'+p)).map(([k,g])=>[k,g.store?{...g,rows:0}:g]),pick(w.gl10?.notes,k=>k.startsWith('["'+p+'"'))])
 }
 function lockProblems(w,p){
  const m=w.months[p],count=(n,one,many)=>n?[n+' '+(n===1?one:many)]:[],of=(list,states)=>(list||[]).filter(r=>r.p===p&&states.includes(r.status)).length;

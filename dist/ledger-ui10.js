@@ -36,7 +36,7 @@ async function file10(file,sheet=0){
  input10=token;stageGL10=null;
  const status=$('#glNotice');if(status)status.textContent='Reading file…';
  try{
-  if(!/\.(csv|xlsx)$/i.test(file.name)||file.size>20e6)throw Error('Use .csv or .xlsx up to 20 MB.');
+  if(!/\.(csv|xlsx)$/i.test(file.name)||file.size>60e6)throw Error('Use .csv or .xlsx up to 60 MB.');
   const excel=/\.xlsx$/i.test(file.name);
   const text=excel?null:await file.text();
   const extra=excel?await xlsxGrid10(await file.arrayBuffer(),sheet):d365Detect10(text)?await d365Input10(text):{input:delimited10(text)};
@@ -51,7 +51,7 @@ function map10(t){
  input10=t;stageGL10=null;
  const ws=t.sheets?pick4('glSheet','Worksheet',t.sheets,t.sheet):'';
  show('Match ledger columns',`<div class="gl10">${ws}<p id="glNotice"></p></div>`);
- const grid=t.grid={...grid10(t.input),sheets:t.sheets,century:t.century};
+ const grid=t.grid={...grid10(t.input,maxGL10),sheets:t.sheets,century:t.century};
  const remembered=db.gl10?.layouts?.find(l=>JSON.stringify(l.header)===JSON.stringify(grid.header));
  const map=t.map||remembered?.map||suggest10(grid.header);
  const options10=Object.fromEntries([[-1,'Unmapped'],...grid.header.map((h,i)=>[i,letters9(i+1)+' · '+h])]);
@@ -88,15 +88,48 @@ function preview10(sample=false){
  <label class="ack9"><input type="checkbox" id="glConfirm">I checked GBP, periods, companies and replacement scope.</label>
  ${glb('Import '+counts+' lines','Apply','check','primary')}</div>`)
 }
+// With the worker, each company month of ledger lines is one stored file that never changes. The workspace holds its ID and fingerprint.
+// Without the worker the lines stay inside the workspace, within the browser's own limit.
+const kept10=new Map();
+const packed10=async(bytes,Kind)=>new Response(new Blob([bytes]).stream().pipeThrough(new Kind('gzip'))).arrayBuffer();
+const unread10=b=>b.spaces.flatMap(w=>Object.values(w.gl10?.data||{})).filter(g=>g.store&&!g.rows);
+async function store10(groups){
+ const saved=new Map();
+ await Promise.all(groups.map(async g=>{
+  const {id,sha256}=await archiveFile(new File([await packed10(JSON.stringify(g.rows),CompressionStream)],'Ledger '+entities[g.e]+' '+g.p+'.json.gz')).catch(e=>{throw Error(expired4?e.message:'The ledger could not be stored on the server. Nothing was imported.')});
+  kept10.set(id,g.rows);saved.set(g,{store:id,sha256})
+ }));
+ return g=>({...g,...saved.get(g)})
+}
+// Puts the lines back after a workspace is read. Only files this page has not seen are fetched.
+async function fill10(b){
+ const need=[...new Set(unread10(b).map(g=>g.store))].filter(id=>!kept10.has(id));
+ await Promise.all([...Array(6)].map(async()=>{
+  for(let id;id=need.pop();)kept10.set(id,JSON.parse(new TextDecoder().decode(await packed10(await original({id}),DecompressionStream))))
+ }));
+ return attach10(b)
+}
+function attach10(b){for(const g of unread10(b))g.rows=kept10.get(g.store);return b}
 function confirm10(){
  const t=stageGL10;
  if(!t||!$('#glConfirm').checked)throw Error('Confirm the import scope first.');
  if(t.w!==db)throw Error('Preview the import in the original workspace.');
+ if(service4)return keep10(t);
  const candidate=structuredClone(db);
  apply10(candidate,{...t,w:candidate});
- const test=encodeBook({...book,spaces:book.spaces.map(s=>s===db?candidate:s)});
- if((service4?new TextEncoder().encode(test).length:test.length)>(service4?15000000:4600000))throw Error('This import exceeds local storage limits. Use a smaller extract or the local worker.');
- apply10(db,t);
+ if(encodeBook({...book,spaces:book.spaces.map(s=>s===db?candidate:s)}).length>4600000)throw Error('This import exceeds local storage limits. Use a smaller extract or the local worker.');
+ imported10(t,t.groups)
+}
+async function keep10(t){
+ if(t.busy)return;
+ t.busy=true;
+ try{
+  const file=await store10(t.groups.filter(g=>!g.same));
+  if(stageGL10===t&&t.w===db&&panel.open)imported10(t,t.groups.map(file))
+ }finally{t.busy=false}
+}
+function imported10(t,groups){
+ apply10(db,{...t,groups});
  if(t.d365)db.gl10.d365codes={...db.gl10.d365codes,...t.d365};
  const current=t.groups.find(g=>!g.same&&g.p===db.period)||t.groups.find(g=>!g.same);
  entity=-1;page=13;clearFilters();stageGL10=input10=null;

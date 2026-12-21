@@ -184,6 +184,7 @@ async function pdfText(bytes){
 
 
 // An archived row that did not change between releases is only stored once.
+// Ledger lines that the worker keeps in their own file (gl10.data[..].store) are left out, so a save stays small however big the ledgers are.
 function encodeBook(state){
  const dictionary=[],index=new Map();
  function ref(row){
@@ -191,7 +192,7 @@ function encodeBook(state){
   if(!index.has(key)){index.set(key,dictionary.length);dictionary.push(row)}
   return index.get(key)
  }
- return JSON.stringify({...state,archiveRows:dictionary},(k,v)=>k==='versions'&&Array.isArray(v)?v.map(ver=>({...ver,items:ver.items.map(ref),review:ver.review.map(ref)})):v)
+ return JSON.stringify({...state,archiveRows:dictionary},function(k,v){return k==='rows'&&this.store?undefined:k==='versions'&&Array.isArray(v)?v.map(ver=>({...ver,items:ver.items.map(ref),review:ver.review.map(ref)})):v})
 }
 function decodeBook(raw){
  const state=JSON.parse(raw);

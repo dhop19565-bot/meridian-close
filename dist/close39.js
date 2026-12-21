@@ -8,7 +8,7 @@ function guard39(){
  if(good39===null)return;
  const hit=sealKeys39().find(([k,w,p])=>seals39.has(k)&&seals39.get(k)!==monthSeal(w,p));
  if(!hit)return;
- book=decodeBook(good39);bindSpace(book.active);render();
+ book=attach10(decodeBook(good39));bindSpace(book.active);render();
  throw Error(fmt(hit[2],true)+' is locked, so nothing was changed. '+team[db.lead]+' can unlock it in Finance desk, Close control.')
 }
 const bdOf39=(p,date)=>{for(let n=-25;n<=60;n++)if(deadline(p,n)>=date)return n;return 61};

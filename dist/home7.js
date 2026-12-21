@@ -212,7 +212,7 @@ function handle7(a,x){
   decide7(db,x,decision,a==='h7Confirm'?'':val('reason7'));persist();render();
   const next=reviewsOpen7().find(v=>v.f.agent.owner===db.actor),journal=journals7().find(l=>l.journal.uid===f.uid);
   show('Review complete',`<h2>${decision==='Confirmed'?gbp(f.value)+' confirmed':decision==='Follow-up'?'Follow-up created':'Finding dismissed'}</h2><p>${decision==='Confirmed'?'The prepayments schedule has been updated. No journal was posted.':'The workpaper balance is unchanged.'}</p><div class="tools">${journal?b('Review journal','sc6Review:'+journal.id,'check','primary'):''}${next?h7('Next invoice','Finding:'+next.f.id,'right','primary'):''}${f.task?b('Open task','open:'+f.task):''}${decision==='Confirmed'?h7('View schedule','Pending:'+f.entity,'file'):''}${b('Done','close')}</div>`);
-  if(temporary)toast('Storage unavailable · this session only')
+  if(temporary)toast(failure4||'Storage unavailable · this session only')
  }
 }
 

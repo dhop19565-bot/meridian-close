@@ -1,7 +1,7 @@
 'use strict';
 // Agent sign-ins. Two halves: reviewAgent is the server's check on everything an agent saves, and runBank is the agent itself,
 // which signs in over HTTP like anyone else and has no other way in. worker.cjs loads this file and passes in what it needs.
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{gunzipSync}=require('node:zlib');
 const files=['model','prepay','planning','organiser50','evidence9','ledger10','analysis11','adjust16','bank31','bankrec51'];
 // The same matching code the browser runs, with no browser. Automatic submission is off so that an agent only touches its own task.
 function engine(){
@@ -12,11 +12,22 @@ function engine(){
 }
 const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 const isAgent=(w,i)=>i>=0&&(w?.agents50||[]).includes(i);
+// Copies of a workspace are cheap with only the ledger lines a bank reconciliation reads: the statement accounts, in the statement months.
+// They are left out again when the result is compared (bare).
+function bankLines(w,openLedgers){
+ const wanted=new Map();for(const s of w.bank31||[]){const k=s.e+'/'+s.p;wanted.set(k,(wanted.get(k)||new Set()).add(s.a))}
+ const out={...w,...(w.gl10&&{gl10:{...w.gl10,data:Object.fromEntries(Object.entries(w.gl10.data||{}).map(([k,g])=>[k,g.store?{...g}:g]))}})};
+ openLedgers(out);
+ for(const [k,g] of Object.entries(out.gl10?.data||{}))if(g.store)out.gl10.data[k]={...g,rows:wanted.has(k)?g.rows.filter(l=>wanted.get(k).has(l.a)):[]};
+ return out
+}
+const bare=w=>({...w,...(w.gl10&&{gl10:{...w.gl10,data:Object.fromEntries(Object.entries(w.gl10.data||{}).map(([k,g])=>[k,g.store?{...g,rows:0}:g]))}})});
 // Everything an agent may change, worked out from what the server holds. Whatever is left different at the end is refused:
 //  - matches it adds to a bank statement whose reconciliation it prepares, each in its own name and agreeing to the penny
 //  - that reconciliation's support and open items, which must equal what the matches and the entered closing balance give
 //  - new review notes on it for the reviewer, its own run record, submission, and its own lines in the activity log
-function reviewAgent(before,after,me,approvals,violations){
+function reviewAgent(stored,after,me,approvals,violations,openLedgers=w=>w){
+ const before=bankLines(stored,openLedgers);
  const bad=(rule,text,more={})=>violations.push({record:'agent',by:before.people[me],...more,rule,message:before.people[me]+': '+text}),n=violations.length;
  const x=engine(),expected=structuredClone(before),touched=[],reviewers=new Set(before.people.map((_,i)=>i).filter(i=>!isAgent(before,i)));
  const mine=(p,t)=>t.owner===me&&t.phase<2&&!before.months[p].lock38;
@@ -49,7 +60,7 @@ function reviewAgent(before,after,me,approvals,violations){
   const extra=(next.history?.length||0)-m.history.length,ids=new Set(touched.filter(r=>r.p===p).map(r=>r.t.id));
   if(extra>=0&&same(next.history.slice(extra),m.history)&&next.history.slice(0,extra).every(h=>ids.has(h.id)&&[me,'Meridian'].includes(h.who)))expected.months[p].history=next.history
  }
- if(violations.length===n&&!same(sorted(expected),sorted(after)))bad('agent-scope','an agent can only prepare the bank reconciliations it has been given. It cannot approve, clear notes, or change anything else.');
+ if(violations.length===n&&!same(sorted(bare(expected)),sorted(bare(after))))bad('agent-scope','an agent can only prepare the bank reconciliations it has been given. It cannot approve, clear notes, or change anything else.');
  if(violations.length===n)for(const {p,t,now} of touched)approvals.push({action:'agent '+(now.phase===2?'submitted':now.agent50?.stopped?'stopped':'prepared'),period:p,task:t.id,name:t.name,by:before.people[me],reviewer:before.people[t.reviewer]??null,matched:now.agent50?.matched,ai:now.agent50?.ai??undefined,notes:(now.points38?.length||0)-(t.points38?.length||0),stopped:now.agent50?.stopped})
 }
 const sorted=v=>Array.isArray(v)?v.map(sorted):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>[k,sorted(v[k])])):v;
@@ -93,6 +104,10 @@ async function runBank({base,login,password,core,http=fetch}){
    const r=await http(base+'/bank-ai',{method:'POST',headers,body:JSON.stringify(lines)});
    if(!r.ok)throw Error((await r.json().catch(()=>null))?.reason||'HTTP '+r.status);return r.json()
   }:null;
+  await Promise.all(Object.values(w.gl10?.data||{}).filter(g=>g.store&&!g.rows).map(async g=>{
+   const r=await http(base+'/files/'+g.store,{headers});if(!r.ok)throw Error('A ledger could not be read. HTTP '+r.status);
+   g.rows=JSON.parse(gunzipSync(Buffer.from(await r.arrayBuffer())))
+  }));
   x.use(w);w.actor=me;
   for(const p of Object.keys(w.months).sort()){
    if(x.locked(w,p))continue;

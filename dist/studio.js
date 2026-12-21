@@ -285,7 +285,7 @@ async function intake4(){
  const n=events.filter(ev=>acceptExpense(db,ev)).length;
  if(page===10||page===9){
   persist();go7(10);
-  toast(temporary?'Storage unavailable · this session only':n+' new lines · '+(events.length-n)+' previously seen · '+reviewsOpen7().length+' open findings in this view');
+  toast(temporary?failure4||'Storage unavailable · this session only':n+' new lines · '+(events.length-n)+' previously seen · '+reviewsOpen7().length+' open findings in this view');
   return
  }
  lastReceipt=n+' lines received · '+(events.length-n)+' duplicates skipped.';persist();go4(2)

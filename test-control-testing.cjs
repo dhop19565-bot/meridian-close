@@ -42,7 +42,9 @@ function checkServer(raw){
  const {controls,test}=JSON.parse(raw),w=core.decodeBook(core.encodeBook(core.create())).spaces[0];core.studioFor(w);w.controls43=controls;test.files=[];const [A,B,,,E]=w.people;
  const step=(from,who,edit)=>{const next=structuredClone(from);edit(next);return [next,reviewChanges(from,next,who).violations.map(v=>v.rule)]},ok=(f,who,e)=>{const [n,v]=step(f,who,e);assert.deepEqual(v,[]);return n},no=(f,who,e,rule)=>{const v=step(f,who,e)[1];assert(v.includes(rule),rule+' got '+v)};
  const add=(edit=()=>{})=>x=>{const t=structuredClone(test);t.status='draft';edit(t);x.tests43=[t]};
- no(w,A,add(t=>{t.size=1;t.sample=[t.population.find(p=>p.key!==t.sample[0].key)].map(p=>({...p,note:'',results:t.steps.map(()=>({v:'pass'}))}))}),'sample-changed');no(w,E,add(t=>{t.owner=4}),'self-approval');no(w,A,add(t=>{t.controlOwner=2}),'self-approval');
+ // Only one item is the right draw of one, so of any two hand-picked samples at least one is refused.
+ const picked=test.population.slice(0,2).map(p=>step(w,A,add(t=>{t.size=1;t.sample=[{...p,note:'',results:t.steps.map(()=>({v:'pass'}))}]}))[1]);assert(picked.some(v=>v.includes('sample-changed')),String(picked));
+ no(w,E,add(t=>{t.owner=4}),'self-approval');no(w,A,add(t=>{t.controlOwner=2}),'self-approval');
  const a=ok(w,A,add()),send=t=>{t.status='submitted'};
  no(a,A,x=>{x.tests43[0].seed++},'sample-changed');no(a,A,x=>{x.tests43[0].conclusion='effective';send(x.tests43[0])},'conclusion');no(a,A,x=>{x.tests43[0].sample[0].results[5].v='';send(x.tests43[0])},'incomplete');no(a,B,x=>send(x.tests43[0]),'not-preparer');
  const s=ok(a,A,x=>send(x.tests43[0]));no(s,A,x=>{x.tests43[0].status='approved'},'not-reviewer');no(s,B,x=>{x.tests43[0].summary='Mine';x.tests43[0].status='approved'},'edited-on-approval');

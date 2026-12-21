@@ -44,6 +44,15 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Big ledgers and saving at the same time (Claude Code, branch feature/big-ledgers)
+
+- Found by running a full fictional month end: 84,746 ledger lines filled the 15 MB workspace limit after four months, and three people working at once lost 19 saves to conflicts.
+- Ledger lines now live in stored files, one per company month. `gl10.data[k]` holds `store` (file ID) and `sha256`, and `encodeBook` leaves `rows` out. The page fetches the lines before its first screen (`fill10`). The worker moves older workspaces over once, on opening (`moveLedgers`). On the server use `openLedgers(w, getFile)` before reading `rows`.
+- An agent sign-in may now GET its own workspace's ledger files, and nothing else under /files.
+- Two people saving together are merged on the page (dist/merge49.js). Different records combine. A record both changed is refused with who changed it. Never merge inside a record: an approval must apply to what the reviewer saw. New workspace-level lists need an `id` or `uid` on every record.
+- The worker now answers an out-of-date save with 409 before it reviews it.
+- Tests: test-ledger-files.cjs, test-saving-together.cjs, and test-bank-agent.cjs now runs on a stored ledger. test-control-testing.cjs had a test that failed by chance, now fixed.
+
 ### 2026-12-21: Email and direct Slack messages (Claude Code, branch feature/email-notifications)
 
 - `notify` in config.json takes `email` or `slack-direct` as well as a channel, or a list of them. smtp.cjs is a small mail sender with no packages. It never sends the password unencrypted.
