@@ -37,4 +37,19 @@ Link each login to a team member with `"person": "Maya Patel"` (it must match a 
 
 Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.
 
-Not covered yet: journal sign-off (journal17), register approvals (register27) and posting requests (posting25) are still browser-side. Without an access file (local demo mode), nothing is enforced.
+### Adjustments, schedules and journal export requests
+
+The same check covers Finance desk adjustment proposals (`adjust16`, approved in Approvals) and register schedules (`schedules27`: leases, contracts, bills and the other registers). Records are matched by `uid`. A save is refused when a record:
+
+- is submitted or resubmitted by someone other than its preparer (`not-preparer`), or with the same preparer and reviewer (`self-approval`)
+- is created already approved, returned or retired (`created-approved`)
+- is approved without first being submitted (`skipped-review`)
+- is approved or returned by someone other than its reviewer (`not-reviewer`, `no-identity`)
+- has its figures, accounts, company, period or assignment changed in the same save as the decision (`edited-on-approval`)
+- was approved and then changes without being reopened (`edited-after-approval`), or is deleted (`deleted-after-approval`)
+- has a stale approval retired by anyone but its reviewer, or is reopened by anyone but its preparer
+- gets a journal export request (`export25`) recorded against someone other than the signed-in person
+
+Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
+
+Not covered yet: the Prepayments review items inside close tasks (`t.pp.items`) and custom app records (`studio`) are still browser-side. Without an access file (local demo mode), nothing is enforced.

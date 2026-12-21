@@ -159,7 +159,44 @@ function reviewChanges(before,after,person){
   else if(t.reviewer!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[t.reviewer]||'the assigned reviewer')+' can approve this.'});
   else approvals.push(who)
  }
+ for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// Review-controlled records outside the close checklist. Each has uid, owner and reviewer (indexes into people) and a status.
+// Content keys must not change while a decision is taken, or after approval without reopening.
+const recordSpecs=[
+ {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','value','owner','reviewer']},
+ {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']}
+];
+function reviewRecords(spec,before,after,people,me,approvals,violations){
+ const same=(a,b)=>spec.content.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
+ const old=new Map((before?.[spec.list]||[]).filter(r=>r?.uid).map(r=>[r.uid,r])),seen=new Set();
+ const bad=(r,rule,text)=>violations.push({record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null,rule,message:spec.noun+' '+(spec.label(r)||r.uid)+': '+text});
+ const ident=(r,who,text)=>me<0?(bad(r,'no-identity','your login is not linked to a team member, so it cannot '+text+'.'),false):who!==me?(bad(r,who===r.owner?'not-preparer':'not-reviewer','only '+(people[who]||'the assigned person')+' can '+text+'.'),false):true;
+ for(const r of after?.[spec.list]||[]){
+  if(!r?.uid)continue;
+  const was=old.get(r.uid),st=r.status,ws=was?.status;seen.add(r.uid);
+  if(!was){
+   if(['approved','returned','retired'].includes(st))bad(r,'created-approved','a record cannot be created already decided.');
+   else if(st==='submitted'&&ident(r,r.owner,'submit as the preparer')&&r.owner===r.reviewer)bad(r,'self-approval','preparer and reviewer are the same person.');
+   continue
+  }
+  if(st===ws){
+   if(st==='approved'&&!same(was,r))bad(r,'edited-after-approval','approved records cannot change. Reopen first.');
+   if(st==='approved'&&r.export25&&!was.export25&&ident(r,r.export25.by,'request this export'))approvals.push({action:'export requested',record:spec.list,uid:r.uid,name:spec.label(r)??null,by:people[r.export25.by]??null});
+   continue
+  }
+  if(st==='approved'||st==='returned'&&ws==='submitted'){
+   if(ws!=='submitted'){bad(r,'skipped-review','only a submitted record can be approved.');continue}
+   if(r.owner===r.reviewer){bad(r,'self-approval','preparer and reviewer are the same person.');continue}
+   if(!same(was,r)){bad(r,'edited-on-approval','the figures or assignment changed in the same save as the decision.');continue}
+   if(ident(r,r.reviewer,(st==='approved'?'approve':'return')+' this'))approvals.push({action:spec.noun.toLowerCase()+' '+st,record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null});
+  }
+  else if(ws==='approved'&&st==='retired'){if(ident(r,r.reviewer,'retire this approval'))approvals.push({action:spec.noun.toLowerCase()+' retired',record:spec.list,uid:r.uid,name:spec.label(r)??null})}
+  else if(ws==='approved'){if(ident(r,r.owner,'reopen this approval'))approvals.push({action:spec.noun.toLowerCase()+' reopened',record:spec.list,uid:r.uid,name:spec.label(r)??null})}
+  else if(st==='submitted')ident(r,r.owner,'resubmit as the preparer')
+ }
+ for(const [uid,r] of old)if(r.status==='approved'&&!seen.has(uid))bad(r,'deleted-after-approval','approved records cannot be deleted.');
 }
 const auditHash=parts=>require('node:crypto').createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const sha256=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
@@ -381,7 +418,7 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
      full.spaces[idx]=state.spaces[0];updated=core.encodeBook(full)
     }
     if(!store.save(updated,version)){log('save conflict',{login:access?.login,workspace:access?.workspace,version});return send(409)}
-    for(const a of approved)log('task approved',{login:access.login,workspace:access.workspace,...a});
+    for(const {action,...a} of approved)log(action||'task approved',{login:access.login,workspace:access.workspace,...a});
     log('state saved',{login:access?.login,workspace:access?.workspace??state.spaces[state.active]?.studio?.id??null,version:version+1,bytes:Buffer.byteLength(updated),sha256:sha256(updated)});
     return send(200,{version:version+1})
    }

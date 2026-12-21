@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 Priority (Darcy, 2026-12-21): server-side controls before more D365 connector work.
 
 1. Review and merge `feature/worker-audit-auth`, then `feature/server-approvals` (stacked).
-2. Extend server-side sign-off beyond close tasks: journal17 adjustments, register27 approvals and posting25 requests. Same pattern: diff in the worker, refuse and audit. Original plan for close tasks, now done: Bind each access-file login to a team member (`person`). On POST /state, diff the old and new workspace, and reject a save in which any of these is true: a task's review or approval state changes and the approver is the preparer; the actor recorded in the change is not the signed-in person; or a role lacks the right (add `preparer` / `approver` roles). Audit each approval and rejection. Approval fields live in dist/model.js (task review state), journal17, register27 and posting25. Map them first.
+2. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`). Adjustments, schedules and export requests are done (branch feature/server-approvals-journals).
 3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
 4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
 5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`, stacked on #4) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
@@ -38,6 +38,12 @@ Priority (Darcy, 2026-12-21): server-side controls before more D365 connector wo
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Server-enforced sign-off for adjustments, schedules and journal exports (Claude Code, branch feature/server-approvals-journals, stacked on feature/server-approvals)
+
+- worker.cjs `reviewRecords` runs inside `reviewChanges` for `adjust16` (journal proposals) and `schedules27` (registers), keyed by uid. Rules: not-preparer, not-reviewer, no-identity, self-approval, created-approved, skipped-review, edited-on-approval, edited-after-approval, deleted-after-approval; retire is reviewer-only, reopen is preparer-only, `export25.by` must be the signed-in person.
+- Accepted decisions are audited with their own action names (see docs/worker-controls.md).
+- test-controls.cjs covers each rule for both record types. Demo mode is unchanged.
 
 ### 2026-12-21: Server-enforced close-task sign-off (Claude Code, branch feature/server-approvals, stacked on feature/worker-audit-auth)
 
