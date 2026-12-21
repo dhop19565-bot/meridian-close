@@ -1,6 +1,6 @@
-# Slack and Teams notifications
+# Slack, Teams and email notifications
 
-The local worker can post to one Slack or Teams channel. It is off by default, and it sends information outside your computer, so check that your organisation allows it.
+The local worker can post to one Slack or Teams channel, and can email or message each person directly. It is off by default, and it sends information outside your computer, so check that your organisation allows it.
 
 ## What is sent
 
@@ -9,7 +9,7 @@ The local worker can post to one Slack or Teams channel. It is off by default, a
 
 Messages carry task names, company names, people and dates. They never carry amounts, evidence or the text of notes.
 
-## Set it up
+## Set up a channel
 
 1. Create the webhook.
    - Slack: create an app with Incoming Webhooks and add it to a channel.
@@ -20,9 +20,35 @@ Messages carry task names, company names, people and dates. They never carry amo
 
 To mention people in Slack, map names to member IDs: `"mentions": {"Maya Patel": "U012ABCDEF"}`.
 
+## Email each person
+
+```json
+"notify": {
+  "kind": "email",
+  "host": "smtp.example.org",
+  "port": 587,
+  "user": "close@example.org",
+  "from": "close@example.org",
+  "people": {"Maya Patel": "maya@example.org"}
+}
+```
+
+- Put the password in the `MERIDIAN_SMTP_PASSWORD` environment variable. Leave out `user` if your server accepts mail without one.
+- The connection is always encrypted. Port 465 starts encrypted, and any other port must offer STARTTLS.
+- People not listed get nothing.
+- Microsoft is retiring password sign-in for sending mail through Exchange Online. On Microsoft 365, ask your administrator for a mail relay.
+
+## Message each person in Slack
+
+Create a Slack app with a bot token and the `chat:write` scope, and install it. Set `"kind": "slack-direct"` and `"people": {"Maya Patel": "U012ABCDEF"}`, and put the token in `MERIDIAN_SLACK_TOKEN`.
+
+## Use more than one
+
+Make `notify` a list, with each kind once: `"notify": [{"kind": "slack"}, {"kind": "email", ...}]`.
+
 ## Limits
 
-- One channel for each worker. Nobody gets a direct message, and there is no email yet.
-- A failed send is tried five times, then dropped and written to the audit log. The log never holds the webhook address.
+- One channel for each worker. Teams direct messages are not supported.
+- A failed send is tried five times, then dropped and written to the audit log. If one person's message fails, only that person's is tried again. The log never holds addresses, tokens or passwords.
 - Changes made while the worker is off are not announced afterwards.
-- Tested against a stand-in receiver, not a real Slack or Teams channel.
+- Tested against stand-ins, including a local mail server with real encryption. Not tried with a live Slack, Teams or mail account.

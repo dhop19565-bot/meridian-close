@@ -6,7 +6,7 @@ const {core,database}=require('./worker.cjs'),{notifier,events,digest,compose,se
 (async()=>{
  const slack='https://hooks.slack.com/services/T/B/x',env={MERIDIAN_NOTIFY_WEBHOOK:slack};
  assert.equal(settings({},env),null,'off by default');
- for(const [n,e,re] of [[{kind:'sms'},env,/slack or teams/],[{kind:'slack'},{},/MERIDIAN_NOTIFY_WEBHOOK/],[{kind:'slack'},{MERIDIAN_NOTIFY_WEBHOOK:'http://hooks.slack.com/x'},/not a Slack/],[{kind:'slack'},{MERIDIAN_NOTIFY_WEBHOOK:'https://hooks.slack.com.evil.test/x'},/not a Slack/],[{kind:'teams'},env,/not a Teams/],[{kind:'slack',hour:30},env,/hour/]])assert.throws(()=>settings({workspace:'w',notify:n},e),re);
+ for(const [n,e,re] of [[{kind:'sms'},env,/notify.kind to slack, teams/],[{kind:'slack'},{},/MERIDIAN_NOTIFY_WEBHOOK/],[{kind:'slack'},{MERIDIAN_NOTIFY_WEBHOOK:'http://hooks.slack.com/x'},/not a Slack/],[{kind:'slack'},{MERIDIAN_NOTIFY_WEBHOOK:'https://hooks.slack.com.evil.test/x'},/not a Slack/],[{kind:'teams'},env,/not a Teams/],[{kind:'slack',hour:30},env,/hour/]])assert.throws(()=>settings({workspace:'w',notify:n},e),re);
  assert(settings({workspace:'w',notify:{kind:'teams'}},{MERIDIAN_NOTIFY_WEBHOOK:'https://prod-1.uksouth.logic.azure.com:443/workflows/x'}));
 
  // What counts as an update, and who hears about it

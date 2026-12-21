@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gaps: rows marked To do in docs/parity.md. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. docs/parity.md: the gap list is built except where a row says Partly. Next in value: a real close run in it, then the D365 sandbox. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Email and direct Slack messages (Claude Code, branch feature/email-notifications)
+
+- `notify` in config.json takes `email` or `slack-direct` as well as a channel, or a list of them. smtp.cjs is a small mail sender with no packages. It never sends the password unencrypted.
+- Unsent items are now kept and retried per person, so nobody gets a repeat. Before, the comparison was held back until a send worked.
+- Tests: test-email.cjs runs a local mail server with a throwaway certificate, so it needs openssl. Not tried on live accounts.
+- docs/parity.md has no To do rows left. What remains there needs a sandbox, hosting, an audit or real users, or is marked Partly.
 
 ### 2026-12-21: Group trial balance and translation (Claude Code, branch feature/group-translation)
 
