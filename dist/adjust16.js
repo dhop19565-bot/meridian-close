@@ -164,7 +164,7 @@ function desk16(){
 }
 function late16(){
  const list=scope16().flatMap(e=>unreversed16(db,e,db.period));if(!list.length)return '';
- return `<section class="surface"><h3>Accruals from ${fmt(previous10(db.period),true)} not reversed · ${list.length}</h3><p>Nothing on the same account takes these back out. If the bill has also arrived, the cost is counted twice.</p>${list.slice(0,50).map(r=>`<div class="item16"><div><strong>${esc(r.text||r.voucher)}</strong><small>${esc(entities[r.e])} · ${esc(r.account)}</small></div><div>${esc(r.voucher)}<small>${esc(r.date)}</small></div><strong>${gbp(r.v)}</strong></div>`).join('')}${list.length>50?`<p>${list.length-50} more, smallest last.</p>`:''}</section>`
+ return `<div class="intro9"><strong>Accruals from ${fmt(previous10(db.period),true)} not reversed · ${list.length}</strong><p>Nothing on the same account takes these back out. If the bill has also arrived, the cost is counted twice.</p></div><section class="surface">${list.slice(0,50).map(r=>`<div class="item16"><div><strong>${esc(r.text||r.voucher)}</strong><small>${esc(entities[r.e])} · ${esc(r.account)}</small></div><div>${esc(r.voucher)}<small>${esc(r.date)}</small></div><strong>${gbp(r.v)}</strong></div>`).join('')}</section>${list.length>50?`<p>${list.length-50} smaller ones are not shown.</p>`:''}`
 }
 function adjust16(){
  const all=scope16().flatMap(e=>candidates16(db,e,db.period));
