@@ -248,6 +248,7 @@ function action(cmd){
   if(applied&&applied.proof===proof&&applied.value!==source)throw Error('The figure has changed since you read it from Excel. Update the evidence reference or preview the cell again.');
   if(a==='submit'&&t.pending9)throw Error('Resolve all linked app records before sign-off.');
   if(a==='submit'&&stale31(t))throw Error('Bank matching changed. Update this reconciliation from Cash matching first.');
+  if(a==='submit'&&stale41(t))throw Error(stale41(t)+' Update it from Matching first.');
   if(a==='submit'&&stale35(t))throw Error(stale35(t)+' Update it from the schedules first.');
   if(a==='submit'&&ppPending(t))throw Error('Review outstanding invoices first.');
   const attached=applied&&applied.proof===proof&&applied.value===source;
@@ -263,6 +264,7 @@ function action(cmd){
   return finish('Evidence saved')
  }
  if(a==='approve'&&stale31(t))throw Error('Bank matching changed after submission. Return this reconciliation to the preparer.');
+ if(a==='approve'&&stale41(t))throw Error(stale41(t)+' Return it to the preparer.');
  if(a==='approve'&&stale35(t))throw Error(stale35(t)+' Return it to the preparer.');
  if(a==='approve'||a==='start'){act(m,t,who,a);return finish(a==='approve'?'Approved · dependencies updated':'Task started')}
  if(a==='return'||a==='reopen')return show(a==='return'?'Request changes':'Reopen task','<h2>'+esc(t.name)+'</h2><p>Dependent sign-offs will reopen if necessary.</p>'+area('reason','Reason')+b('Confirm','reason:'+a,'','primary'));
