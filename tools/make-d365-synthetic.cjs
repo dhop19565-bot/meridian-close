@@ -139,9 +139,10 @@ for(const p of PERIODS){
  // PLANTED (IC mismatch): FWUK books November fee at the old rate
  if(p==='2026-11'){fw=2250000;planted.push({id:'intercompany-mismatch',severity:'issue',entities:['LKUK','FWUK'],period:p,document:doc,receivable:{entity:'LKUK',account:'131010',amount:MGMT_FEE},payable:{entity:'FWUK',account:'211020',amount:fw},difference:MGMT_FEE-fw,detail:'LKUK charged £25,000.00 management fee for November. FWUK booked £22,500.00 (old rate), leaving a £2,500.00 intercompany difference at 30 November.'})}
  post('FWUK',day(p,30),'GNJL','LedgerJournal','Management fee from LKUK '+p,[['607100',fw,{dept:'FIN',cc:'CC100'}],[IC_PAYABLE.FWUK,-fw]],{document:doc});
- // Settle the prior month's fee in cash (opening balance for September)
- post('FWUK',day(p,15),'APPY','Bank','Settle management fee to LKUK',[[IC_PAYABLE.FWUK,MGMT_FEE],['110100',-MGMT_FEE]]);
- post('LKUK',day(p,15),'ARPY','Bank','Receipt management fee from FWUK',[['110100',MGMT_FEE],[IC_RECEIVABLE.LKUK,-MGMT_FEE]]);
+ // Settle the prior month's fee in cash (opening balance for September), quoting the fee reference
+ const prev='ICMF-'+(p==='2026-09'?'202608':PERIODS[PERIODS.indexOf(p)-1].replace('-',''));
+ post('FWUK',day(p,15),'APPY','Bank','Settle management fee to LKUK',[[IC_PAYABLE.FWUK,MGMT_FEE],['110100',-MGMT_FEE]],{document:prev});
+ post('LKUK',day(p,15),'ARPY','Bank','Receipt management fee from FWUK',[['110100',MGMT_FEE],[IC_RECEIVABLE.LKUK,-MGMT_FEE]],{document:prev});
 }
 
 // Trial balance per entity and period, derived from opening + GL

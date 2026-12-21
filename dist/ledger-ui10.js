@@ -16,7 +16,7 @@ function import10(){
  input10=stageGL10=null;
  show('Import general ledger',`<div class="gl10"><h2>Choose a transaction export</h2><p>Use one header row and one row per posting. Include the posting date, account, voucher and either signed GBP or separate debit and credit columns.</p>
  <label>CSV or Excel workbook<input type="file" id="glUpload" accept=".csv,.xlsx"></label><p id="glNotice" aria-live="polite"></p>
- <div class="tools">${glb('Download template','Template','download')}${db.label==='Demo group'?glb('Try sample ledger','Sample','grid'):''}</div>
+ <div class="tools">${glb('Download template','Template','download')}${glb('D365 settings','D365Settings','settings')}${db.label==='Demo group'?glb('Try sample ledger','Sample','grid'):''}</div>
  <p>Include a company name or code for each line in group files. Optional fields include poster, approver, source, supplier, invoice and signed opening balance. Upload complete company months. A replacement supersedes the previous set of lines.</p></div>`)
 }
 function delimited10(text){
@@ -118,6 +118,8 @@ async function handle10(a,x){
  case 'glPreview':return preview10();
  case 'glApply':return confirm10();
  case 'glTB36':return tbStart36();
+ case 'glD365Settings':return d365Settings10();
+ case 'glD365Save':return d365Save10();
  case 'glTBExport':return tbExport36();
  case 'glBatch':return batchStart10();
  case 'glCheck':return checkBatch10();
@@ -190,7 +192,7 @@ function d365Detect10(text){
  return head.split(',').includes('accountingcurrencyamount')&&head.split(',').includes('iscredit')
 }
 async function d365Input10(text){
- const r=await erpAdapter('d365-file').readGL(text,{});
+ const r=await erpAdapter('d365-file').readGL(text,d365Options10(db));
  return r.ok?{input:erpToLedgerGrid(r.lines),d365:r}:{input:[],d365:r}
 }
 function d365Notice10(r){
@@ -214,4 +216,31 @@ function d365Codes10(t){
   if(e>=0)out[code]=e
  }
  return out
+}
+// D365 import settings: LedgerAccount segment order and how intercompany counterparties are marked.
+function d365Options10(w){
+ const o=w.d365opts||{};
+ return {dimensions:o.dimensions||d365DefaultDimensions,counterpartyDimension:o.icDimension||undefined,counterpartyByAccount:o.icAccounts||{}}
+}
+function d365Settings10(){
+ const o=db.d365opts||{};
+ show('D365 import settings',`<div class="gl10"><p>Match your Dynamics 365 account structure. These apply to the next D365 GL import.</p>
+ ${input('d365dims','Ledger account segments after MainAccount, in order',(o.dimensions||d365DefaultDimensions).join(', '))}
+ ${input('d365icdim','Intercompany dimension name · optional',o.icDimension||'')}
+ ${area('d365icacc','Intercompany accounts · optional, one per line as account=counterparty code',Object.entries(o.icAccounts||{}).map(([a,c])=>a+'='+c).join('\n'),'rows="4"')}
+ <p>Counterparty comes from the dimension when a line has it, otherwise from the account list. Then set the same receivable and payable accounts under Intercompany.</p>
+ <div class="tools">${glb('Save settings','D365Save','check','primary')}</div></div>`)
+}
+function d365Save10(){
+ const dims=val('d365dims').split(',').map(x=>x.trim()).filter(Boolean),icDimension=val('d365icdim').trim(),icAccounts={};
+ const name=/^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+ if(!dims.length||dims.length>10||!dims.every(d=>name.test(d))||new Set(dims).size!==dims.length)throw Error('List up to 10 distinct dimension names, separated by commas.');
+ if(icDimension&&!name.test(icDimension))throw Error('Use a dimension name with letters, digits or underscores.');
+ for(const raw of val('d365icacc').split(/\r?\n/).map(x=>x.trim()).filter(Boolean)){
+  const m=/^([A-Za-z0-9_-]{1,20})\s*=\s*([A-Za-z0-9_-]{1,20})$/.exec(raw);
+  if(!m||m[1] in icAccounts)throw Error('Check intercompany account line "'+raw.slice(0,40)+'". Use account=code, once per account.');
+  icAccounts[m[1]]=m[2].toUpperCase()
+ }
+ db.d365opts={dimensions:dims,icDimension:icDimension||null,icAccounts};
+ return finish('D365 settings saved')
 }

@@ -116,6 +116,8 @@ function d365ParseChart(text){
    periods: ['2026-11', ...]         optional allow-list
    chart: Map from d365ParseChart    optional; enables unknown-account and dimension checks
    requiredDimensions: ['Department'] required on Revenue/Expense accounts (needs chart); missing = warning
+   counterpartyDimension: 'Intercompany' dimension (segment or column) holding the IC counterparty code
+   counterpartyByAccount: {'131010':'FWUK'} IC counterparty per main account (chart Counterparty also used)
    maxErrors: 200
  }
 */
@@ -126,7 +128,7 @@ function d365ReadGL(text,options={}){
  try{rows=d365Csv(text)}catch(e){errors.push({row:0,column:'',code:'bad-csv',message:e.message});return fail()}
  if(rows.length<2){errors.push({row:0,column:'',code:'empty-file',message:'The file has no data rows. Export at least one GL entry with a header row.'});return fail()}
  const header=rows[0];
- const idx=d365Header(header,['entity','date','voucher','journal','ledgerAccount','mainAccount','amount','isCredit','currency','transactionCurrency','description','postingType','postingLayer','documentNumber','lineId',...o.dimensions],['entity','date','voucher',['ledgerAccount','mainAccount'],'amount','isCredit'],errors);
+ const idx=d365Header(header,['entity','date','voucher','journal','ledgerAccount','mainAccount','amount','isCredit','currency','transactionCurrency','description','postingType','postingLayer','documentNumber','lineId',...o.dimensions,...(o.counterpartyDimension&&!o.dimensions.includes(o.counterpartyDimension)?[o.counterpartyDimension]:[])],['entity','date','voucher',['ledgerAccount','mainAccount'],'amount','isCredit'],errors);
  if(errors.length)return fail();
  const lines=[],seen=new Map(),vouchers=new Map();
  const add=(row,column,code,message,list=errors)=>list.push({row,column,code,message});
@@ -175,7 +177,10 @@ function d365ReadGL(text,options={}){
   }else add(row,'GeneralJournalAccountEntryRecId','missing-line-id','No line ID, so duplicate lines cannot be detected.',warnings);
   if(account&&['Revenue','Expense'].includes(account.type))for(const d of o.requiredDimensions)if(!dimensions[d])add(row,d,'missing-dimension',d+' is blank on '+account.type.toLowerCase()+' account '+mainAccount+'.',warnings);
   if(errors.length>before)return;
-  const line={entity,period,date,journal:get('journal'),voucher,lineId,mainAccount,ledgerAccount:ledgerAccount||mainAccount,dimensions,amount,debit:Math.max(amount,0),credit:Math.max(-amount,0),currency,transactionCurrency:get('transactionCurrency')||currency,description:get('description'),postingType:get('postingType'),documentNumber:get('documentNumber'),source:'d365-file',row};
+  const icDim=o.counterpartyDimension&&(dimensions[o.counterpartyDimension]||get(o.counterpartyDimension));
+  const counterparty=(icDim||o.counterpartyByAccount?.[mainAccount]||account?.counterparty||'').toUpperCase()||null;
+  if(counterparty&&counterparty===entity)add(row,o.counterpartyDimension||'MainAccount','self-counterparty','Intercompany counterparty is the same legal entity ('+entity+').',warnings);
+  const line={entity,counterparty,period,date,journal:get('journal'),voucher,lineId,mainAccount,ledgerAccount:ledgerAccount||mainAccount,dimensions,amount,debit:Math.max(amount,0),credit:Math.max(-amount,0),currency,transactionCurrency:get('transactionCurrency')||currency,description:get('description'),postingType:get('postingType'),documentNumber:get('documentNumber'),source:'d365-file',row};
   lines.push(line);
   const vk=entity+'|'+voucher;
   const v=vouchers.get(vk)||{sum:0,rows:[]};v.sum+=amount;v.rows.push(row);vouchers.set(vk,v)
