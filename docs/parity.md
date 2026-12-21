@@ -1,0 +1,32 @@
+# Parity with Numeric and FloQast
+
+Checked against both vendors' public pages on 2026-12-21. Neither product was used directly, so this compares published features, not quality. Update the table in every PR that closes a gap.
+
+## What features alone cannot reach
+
+| Missing | What it needs |
+|---|---|
+| Live ERP sync and write-back | A D365 sandbox to test against. An untested read adapter is parked in PR 5. |
+| Bank feeds | A contract with a bank or aggregator. |
+| Hosted service, SSO, SCIM | Hosting, an identity provider and someone to run it. The worker is single-machine. |
+| SOC 2 and a vendor's assurance | An audited organisation, over months. |
+| Proof that it works for a real team | A close run in it by people other than its author. |
+
+## Gaps that can be built here, in order
+
+| # | Gap | Numeric | FloQast | State |
+|---|---|---|---|---|
+| 1 | Review notes that block approval | Yes | Yes | Built |
+| 2 | Lock a finished month, with close analytics | Yes | Yes | Next |
+| 3 | Import a checklist from CSV or Excel, bulk edits | Yes | Yes | To do |
+| 4 | Match transactions between any two sources | Cash | Yes | To do (bank only today) |
+| 5 | Information requests with due dates and files | No | Yes | To do |
+| 6 | More than one reviewer | Yes | Yes | To do |
+| 7 | Notifications by Slack, Teams or email | Yes | Yes | To do |
+| 8 | Controls library and testing | Partly | Yes | To do |
+| 9 | Materiality thresholds on reconciliations | Yes | Yes | To do |
+| 10 | Foreign currency balances | Yes | Yes | To do (GBP only) |
+
+## Already covered
+
+Checklist, dependencies, business-day deadlines, calendar and workload; reconciliations with roll-forward, open items and Excel support; bank matching; flux review with sign-off; journals with approval and a D365 upload file; suggested accruals and deferrals; leases, assets, contracts and prepayments; intercompany; reporting; transaction monitors; server-side sign-in, approvals, files and an append-only audit log.

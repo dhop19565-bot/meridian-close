@@ -145,6 +145,7 @@ function task(id){
  
  ${t.phase===3&&!mine?b('Switch to '+team[t.owner]+' to reopen','switch:'+t.owner,'','link'):''}
  </div>
+ ${pointsBox38(t)}
  <div class="section"><h3>Activity & notes</h3></div>
  ${area('comment','Add a note as '+team[db.actor])}${b('Add note','comment')}
  ${historyList(id)}`)

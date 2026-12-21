@@ -23,9 +23,9 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
-Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
+Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Merge `feature/split-accruals` once CI is green. Next: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: lock a finished month, with close analytics. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Review notes and the parity list (Claude Code, branch feature/review-notes)
+
+- docs/parity.md ranks what Numeric and FloQast have that Meridian does not, and what code alone cannot deliver.
+- Review notes on close tasks (`t.points38`). Rules are in dist/model.js, screens in dist/notes38.js. An open note blocks approval. Only its raiser or the task's reviewer clears it.
+- The worker refuses edited or removed notes, notes under another name, and approval with a note open (`reviewPoints`).
+- Tests: test-review-notes.cjs.
 
 ### 2026-12-21: Accruals split across dimensions (Claude Code, branch feature/split-accruals)
 

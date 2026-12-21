@@ -40,6 +40,8 @@ Link each login to a team member with `"person": "Maya Patel"` (it must match a 
 - has its preparer or reviewer changed in the same save as its approval (`reassigned-on-approval`)
 - is created already approved (`created-approved`)
 - was approved and its preparer, reviewer, company, account, balances or evidence change without being reopened first (`edited-after-approval`)
+- becomes approved while a review note is open (`open-notes`)
+- has a review note edited or removed (`history-changed`), written under another name (`not-author`), or cleared by someone other than its raiser or the reviewer (`not-reviewer`)
 
 Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.
 

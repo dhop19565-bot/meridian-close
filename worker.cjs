@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -184,6 +184,7 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
    const f=(t.files||[]).find(f=>f.id===t.activeFile);
    if(!f||!storedFile(after,f,fileInfo))violations.push({...who,rule:'file-missing',message:label+': '+(f?.name||'the linked workbook')+' is not stored on the server, so it cannot be reviewed. Return the task and attach it again.'})
   }
+  reviewPoints(was,t,me,(rule,text)=>violations.push({...who,rule,message:label+': '+text}));
   if(t.code&&t.phase>=2&&was?.phase!==t.phase&&core.unexplained(t)!==0)violations.push({...who,rule:'unexplained-difference',message:label+': the balances differ and open items do not explain all of it.'});
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
@@ -206,6 +207,21 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
  reviewRuns(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// Review notes (points38): append-only threads. Everything is written under the signed-in name, and approval needs every note cleared.
+function reviewPoints(was,t,me,bad){
+ const a=was?.points38||[],b=t.points38||[],eq=(x,y)=>JSON.stringify(x??null)===JSON.stringify(y??null);
+ if(t.phase===3&&was?.phase!==3&&core.openPoints(t).length)bad('open-notes','clear the open review notes before approving.');
+ if(eq(a,b))return;
+ if(me<0)return bad('no-identity','your login is not linked to a team member, so it cannot write review notes.');
+ if(was?.phase===3&&t.phase===3)return bad('edited-after-approval','approved tasks cannot change. Reopen first.');
+ if(b.length<a.length||new Set(b.map(p=>p.uid)).size!==b.length)return bad('history-changed','review notes cannot be removed.');
+ b.forEach((p,i)=>{
+  const old=a[i],said=old?.replies||[],now=Array.isArray(p.replies)?p.replies:[];
+  if(old&&(['uid','text','by','to','at'].some(k=>!eq(old[k],p[k]))||old.closed&&!eq(old,p)||now.length<said.length||said.some((r,j)=>!eq(r,now[j]))))return bad('history-changed','review notes cannot be edited.');
+  if(!old&&p.by!==me||now.slice(said.length).some(r=>r.by!==me))return bad('not-author','a review note must be written under your own name.');
+  if(p.closed&&!old?.closed&&(p.closed.by!==me||!core.mayClose(t,p,me)))bad('not-reviewer','only the person who raised a review note, or the reviewer, can clear it.')
+ })
 }
 // Every supporting file a workspace refers to: close tasks, prepayment lines, adjustments, journals and custom app records.
 function fileRefs(w){
