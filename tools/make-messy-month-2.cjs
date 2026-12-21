@@ -31,7 +31,7 @@ const NAMES={110100:'Bank - current account',120100:'Trade receivables',131000:'
 function make(world='practice',seed=5){
  const W=WORLDS[world],CODES=Object.keys(W.companies);let s=seed|0,rec=7000000000,inv=20000;
  const rand=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},between=(a,b)=>Math.round(a+(b-a)*rand()),pick=a=>a[Math.floor(rand()*a.length)],skew=(a,b)=>Math.round(a*Math.pow(b/a,rand()));
- const end=p=>new Date(Date.UTC(+p.slice(0,4),+p.slice(5),0)).getUTCDate(),day=(p,d)=>p+'-'+String(Math.min(d,end(p))).padStart(2,'0'),plus=(d,n)=>new Date(Date.parse(d+'T00:00Z')+n*864e5).toISOString().slice(0,10),work=d=>{while([0,6].includes(new Date(d+'T00:00Z').getUTCDay()))d=plus(d,-1);return d},uk=d=>d.slice(8)+'/'+d.slice(5,7);
+ const end=p=>new Date(Date.UTC(+p.slice(0,4),+p.slice(5),0)).getUTCDate(),day=(p,d)=>p+'-'+String(Math.min(d,end(p))).padStart(2,'0'),plus=(d,n)=>new Date(Date.parse(d+'T00:00Z')+n*864e5).toISOString().slice(0,10),weekend=d=>[0,6].includes(new Date(d+'T00:00Z').getUTCDay()),work=d=>{const step=d.slice(8)<'03'?1:-1;while(weekend(d))d=plus(d,step);return d},uk=d=>d.slice(8)+'/'+d.slice(5,7);
  const lines=[],answers=[],count={},bank={},truth={},forward={};
  const plant=(type,company,x)=>answers.push({id:type+'-'+(answers.filter(a=>a.type===type).length+1),type,company,...x});
  const post=(c,date,prefix,text,legs,doc='',type='LedgerJournal')=>{
