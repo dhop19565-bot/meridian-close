@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: a controls library with testing. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: materiality thresholds on reconciliations, then foreign currency. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Controls library and testing (Claude Code, branch feature/controls-testing)
+
+- Finance desk > Controls (dist/controls43.js). Library with a five-control starter set, tests on a random sample, and issues to fix.
+- The sample comes from a stored seed (`sample43` in dist/model.js), so the worker can prove the items were not picked. Some checks are answered from Meridian's own records (`autos43`) and stored when the sample is drawn.
+- Rules are in `testFault43`: the control owner cannot test or review, every check needs a result, a fail needs a note, and a test with a fail cannot conclude effective.
+- Controls, tests and issues span months, so they sit outside the month lock and do not write to a month's activity log.
+- Tests: test-control-testing.cjs.
 
 ### 2026-12-21: Slack and Teams notifications (Claude Code, branch feature/notifications)
 

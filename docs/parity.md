@@ -23,8 +23,8 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 | 5 | Information requests with due dates and files | No | Yes | Built |
 | 6 | A second reviewer | Yes | Yes | Built |
 | 7 | Notifications by Slack or Teams | Yes | Yes | Built, one channel, not tried on a live one. No email. |
-| 8 | Controls library and testing | Partly | Yes | Next |
-| 9 | Materiality thresholds on reconciliations | Yes | Yes | To do |
+| 8 | Controls library and testing | Partly | Yes | Built |
+| 9 | Materiality thresholds on reconciliations | Yes | Yes | Next |
 | 10 | Foreign currency balances | Yes | Yes | To do (GBP only) |
 
 ## Already covered
