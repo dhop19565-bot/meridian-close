@@ -137,6 +137,32 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
    await refused('rev',w=>{const r=rec(w,list,uid);list==='adjust16'?r.value++:r.fields.rent++},'edited-after-approval');
    await refused('rev',w=>{w[list]=w[list].filter(r=>r.uid!==uid)},'deleted-after-approval');
   }
+  // Identity cannot be borrowed by editing the team list, and approved work cannot be deleted
+  const swap=w=>{[w.people[R],w.people[O]]=[w.people[O],w.people[R]]};
+  await refused('oth',swap,'team-changed');
+  await refused('oth',(w,ts)=>{w.months[w.period].tasks=ts.filter(t=>t.id!==target.id)},'deleted-after-approval');
+  const open={...structuredClone(target),id:998,phase:2,name:'Fictional second task'};
+  assert.equal((await attempt('oth',(w,ts)=>{ts.push(open)})).code,200);
+  await refused('oth',(w,ts)=>{const t=ts.find(t=>t.id===998);t.reviewer=O},'reassigned-in-review');
+  assert.equal((await attempt('oth',w=>{w.adjust16.push({...adj,uid:'adj-2'})})).code,200);
+  await refused('rev',w=>{rec(w,'adjust16','adj-2').value++},'edited-in-review');
+  // Variance explanations: own name only, reviewed by someone else, history append-only
+  const VK=JSON.stringify([w0.period,0,'6100']),vn=(by,x={})=>({current:'x1',previous:'x0',note:'Fictional reason',draft:'',by,at:'2026-12-21T00:00:00Z',...x}),sign=by=>({by,at:'2026-12-21T01:00:00Z'});
+  const seed=(w,n)=>{w.gl10??={rev:0,data:{},imports:[]};w.gl10.data['0/'+w.period]={...(w.gl10.data['0/'+w.period]||{e:0,p:w.period,rows:[]}),id:'x1'};((w.gl10.notes??={})[VK]??=[]).unshift(n)};
+  await refused('rev',w=>seed(w,vn(O)),'not-author');
+  await refused('anon',w=>seed(w,vn(O)),'no-identity');
+  await refused('oth',w=>seed(w,vn(O,{review:sign(R)})),'created-approved');
+  const saved=await attempt('oth',w=>seed(w,vn(O)));assert.equal(saved.code,200,saved.text);
+  await refused('oth',w=>{w.gl10.notes[VK][0].review=sign(O)},'self-approval');
+  await refused('oth',w=>{w.gl10.notes[VK][0].review=sign(R)},'not-reviewer');
+  await refused('anon',w=>{w.gl10.notes[VK][0].review=sign(R)},'no-identity');
+  await refused('rev',w=>{w.gl10.data['0/'+w.period].id='x2';w.gl10.notes[VK][0].review=sign(R)},'stale-review');
+  await refused('rev',w=>{w.gl10.notes[VK][0].note='Changed';w.gl10.notes[VK][0].review=sign(R)},'history-changed');
+  assert.equal((await attempt('rev',w=>{w.gl10.notes[VK][0].review=sign(R)})).code,200);
+  const vr=store.auditRows(3).find(r=>r.action==='variance reviewed');assert.equal(vr.login,'rev');assert.equal(JSON.parse(vr.detail).account,'6100');
+  await refused('oth',w=>{delete w.gl10.notes[VK][0].review},'history-changed');
+  await refused('oth',w=>{delete w.gl10.notes[VK]},'history-changed');
+  assert.equal((await attempt('oth',w=>seed(w,vn(O,{note:'Revised reason'})))).code,200);
   // Export requests are recorded against the signed-in person only
   await refused('rev',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}},'not-preparer');
   assert.equal((await attempt('oth',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}})).code,200);
@@ -150,6 +176,6 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   assert(store.auditVerify().ok);
   store.close()
  }finally{fs.rmSync(dir2,{recursive:true,force:true})}
- console.log('Server-side sign-off (close tasks, adjustments, schedules, exports): reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
+ console.log('Server-side sign-off (close tasks, adjustments, schedules, variance explanations, exports): reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
  console.log('Worker controls: scrypt passwords, sign-in audit, lockout, save audit with content hash, append-only triggers and hash-chain tamper detection passed.')
 })().catch(e=>{console.error(e);process.exit(1)});

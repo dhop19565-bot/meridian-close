@@ -142,11 +142,14 @@ function database(dir){
 */
 function reviewChanges(before,after,person){
  const approvals=[],violations=[];
- const people=after.people||[],me=people.indexOf(person);
+ // Identity comes from the stored team list. Owners and reviewers are positions in it, so a save that edits it could change who they are.
+ const people=before?.people||[],me=people.indexOf(person);
+ if(JSON.stringify(people)!==JSON.stringify(after.people||[]))violations.push({rule:'team-changed',message:'The team list cannot change in a signed-in save.'});
  const old=new Map(Object.entries(before?.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>[p+'/'+t.id,t])));
  const same=(a,b,keys)=>keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
  for(const [p,m] of Object.entries(after.months||{}))for(const t of m.tasks||[]){
   const was=old.get(p+'/'+t.id),label=p+' · '+(t.name||'task '+t.id),who={period:p,task:t.id,name:t.name,preparer:people[t.owner]??null,reviewer:people[t.reviewer]??null};
+  if(was?.phase===2&&t.phase===2&&!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-in-review',message:label+': return the task before changing its preparer or reviewer.'});
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
   if(was.phase===3){
@@ -159,8 +162,40 @@ function reviewChanges(before,after,person){
   else if(t.reviewer!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[t.reviewer]||'the assigned reviewer')+' can approve this.'});
   else approvals.push(who)
  }
+ const kept=new Set(Object.entries(after.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>p+'/'+t.id)));
+ for(const [k,t] of old)if(t.phase===3&&!kept.has(k))violations.push({period:k.split('/')[0],task:t.id,name:t.name,rule:'deleted-after-approval',message:k.split('/')[0]+' · '+(t.name||'task '+t.id)+': approved tasks cannot be deleted. Reopen first.'});
+ reviewNotes(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// Variance explanations: gl10.notes[key] is newest first and append-only. Key is [period, company, account] plus 'year' for year-on-year.
+// Only the author adds a note, and only another team member signs off the latest one.
+function reviewNotes(before,after,people,me,approvals,violations){
+ const was=before?.gl10?.notes||{},now=after?.gl10?.notes||{};
+ const bare=({review,...n})=>JSON.stringify(n);
+ for(const key of new Set([...Object.keys(was),...Object.keys(now)])){
+  const a=was[key]||[],b=now[key]||[],added=b.length-a.length;
+  let parts=[];try{parts=JSON.parse(key)}catch{}
+  const who={record:'variance',period:parts[0]??null,company:after.companies?.[parts[1]]??null,account:parts[2]??null};
+  const bad=(rule,text)=>violations.push({...who,rule,message:'Variance '+(who.account??key)+' · '+(who.period??'')+': '+text});
+  if(added<0||a.some((n,i)=>bare(n)!==bare(b[added+i])||n.review&&JSON.stringify(n.review)!==JSON.stringify(b[added+i].review))){bad('history-changed','saved explanations and reviews cannot be edited or removed.');continue}
+  for(let i=0;i<b.length;i++){
+   const n=b[i],prior=i>=added?a[i-added]:null;
+   if(!prior){
+    if(me<0)bad('no-identity','your login is not linked to a team member, so it cannot explain variances.');
+    else if(n.by!==me)bad('not-author','an explanation must be saved under your own name.');
+    if(n.review)bad('created-approved','an explanation cannot be created already reviewed.');
+    continue
+   }
+   if(!n.review||prior.review)continue;
+   const extract=after.gl10.data?.[parts[1]+'/'+parts[0]]?.id;
+   if(me<0)bad('no-identity','your login is not linked to a team member, so it cannot review variances.');
+   else if(n.review.by!==me)bad('not-reviewer','a review must be recorded under your own name.');
+   else if(n.by===me)bad('self-approval','another team member must review your explanation.');
+   else if(i!==added||n.current!==extract)bad('stale-review','only the latest explanation on the current GL extract can be reviewed.');
+   else approvals.push({action:'variance reviewed',...who,preparer:people[n.by]??null,reviewer:people[me]})
+  }
+ }
 }
 // Review-controlled records outside the close checklist. Each has uid, owner and reviewer (indexes into people) and a status.
 // Content keys must not change while a decision is taken, or after approval without reopening.
@@ -182,6 +217,7 @@ function reviewRecords(spec,before,after,people,me,approvals,violations){
    continue
   }
   if(st===ws){
+   if(st==='submitted'&&!same(was,r))bad(r,'edited-in-review','return this record before changing it.');
    if(st==='approved'&&!same(was,r))bad(r,'edited-after-approval','approved records cannot change. Reopen first.');
    if(st==='approved'&&r.export25&&!was.export25&&ident(r,r.export25.by,'request this export'))approvals.push({action:'export requested',record:spec.list,uid:r.uid,name:spec.label(r)??null,by:people[r.export25.by]??null});
    continue
