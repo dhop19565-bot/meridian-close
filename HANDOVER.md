@@ -24,7 +24,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/signed-in-profile` (PR 19), then `feature/manual-journals` (stacked on it). Next for journals: an export in the D365 general journal upload layout, and supporting files on a journal.
+1. Review and merge `feature/d365-journal-export`. Next for journals: supporting files on a journal, and the same D365 file for suggested accruals and deferrals.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -42,6 +42,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: D365 file for journals (Claude Code, branch feature/d365-journal-export)
+
+- PRs 19 and 20 merged to main with Darcy's approval.
+- Finance desk > Journals > Export offers a file for Microsoft's General journal data entity, one per company, or the plain CSV. See docs/d365-journals.md.
+- `ref36` gives each journal a short reference (MJ + 10 characters) used as placeholder batch and voucher and at the start of each line's text. GL matching looks for it.
+- Built from Microsoft's published field list. Not tested against a D365 environment.
 
 ### 2026-12-21: Journals people write (Claude Code, branch feature/manual-journals, stacked on feature/signed-in-profile)
 

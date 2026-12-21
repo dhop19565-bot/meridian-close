@@ -42,7 +42,7 @@ async function checkJournals(){
  const twin={...structuredClone(r),uid:'twin'};const w=warnings36(twin).join();assert(/7100/.test(w)&&!/2100/.test(w)&&/duplicate/.test(w));
  // Reopen before export only; export once, with the reversal, balanced
  const files=[],old=exportGrid;exportGrid=(name,rows)=>files.push({name,rows});
- db.actor=0;await handle15('deskX36Export');const rows=files[0].rows.slice(1);assert.equal(rows.length,4);
+ db.actor=0;await handle15('deskX36Export');assert(!r.export25);await handle15('deskX36ExportAll');const rows=files[0].rows.slice(1);assert.equal(rows.length,4);
  assert.equal(rows.map(l=>l[0]).join(),[r.date,r.date,q+'-01',q+'-01'].join());assert.equal(rows[2][8],'1000.00');assert(rows.every(l=>l[2]===r.uid));
  for(const d of [r.date,q+'-01'])assert.equal(rows.filter(l=>l[0]===d).reduce((n,l)=>n+pennies(l[7])-pennies(l[8]),0),0);
  assert.equal(r.export25.by,0);await assert.rejects(handle15('deskX36Export'),/No approved/);
@@ -61,6 +61,22 @@ async function checkJournals(){
  await assert.rejects(handle15('deskX36Repeat'),/No recurring/);assert.equal(open36(),1);
  await handle15('deskX36Edit',copy.uid);fill({date36:lastDate(q),lines36:text36(copy.lines)});await handle15('deskX36Preview');await handle15('deskX36Submit');assert.equal(copy.status,'submitted');assert.equal(copy.from,r.uid);
  assert(status24().checks.some(([k,n])=>k.startsWith('Journals to finish')&&n===1));
- console.log('Journals: paste, balance, review, single export, reversal, GL confirmation, recurring drafts and warnings passed.')
+ // D365 file: one company at a time, documented columns, balanced per voucher and date, reversal in its own batch, references that fit
+ db.gl10.d365codes={LKUK:0,FWUK:1};db.actor=0;
+ const mk=(uid,e,x={})=>({uid,e,p:q,date:lastDate(q),name:'Service charge',lines:[{a:'7100-BU10--CC300',v:5000,text:'A long description that runs well past the sixty character limit'},{a:'2100',v:-5000,text:''}],reverse:true,repeat:false,basis:'b',owner:0,reviewer:1,status:'approved',history:[],...x});
+ db.journals36.push(mk('aaaaaaaa-1111-4111-8111-111111111111',0),mk('bbbbbbbb-2222-4222-8222-222222222222',0,{reverse:false}),mk('cccccccc-3333-4333-8333-333333333333',1));
+ exportGrid=(name,rows)=>files.push({name,rows});files.length=0;
+ await handle15('deskX36Export');$('#exportCompany36').value='0';$('#journalName36').value='far too long a name';await assert.rejects(handle15('deskX36ExportD'),/journal name/);
+ $('#journalName36').value='GenJrnl';await handle15('deskX36ExportD');const [head,...d]=files[0].rows,col=(l,k)=>l[head.indexOf(k)];
+ assert.equal(files[0].name,'D365-journals-LKUK-'+q+'.csv');assert.equal(d.length,6);
+ for(const k of ['LINENUMBER','TRANSDATE','VOUCHER','CURRENCYCODE'])assert(d.every(l=>col(l,k)!==''),k+' is required by D365');
+ const groups=[...new Set(d.map(l=>col(l,'VOUCHER')))];assert.equal(groups.length,3);
+ for(const g of groups){const ls=d.filter(l=>col(l,'VOUCHER')===g);assert.equal(ls.reduce((n,l)=>n+pennies(col(l,'DEBITAMOUNT'))-pennies(col(l,'CREDITAMOUNT')),0),0);for(const k of ['TRANSDATE','JOURNALBATCHNUMBER','JOURNALNAME','DESCRIPTION'])assert.equal(new Set(ls.map(l=>col(l,k))).size,1,k);assert.equal(ls.map(l=>col(l,'LINENUMBER')).join(),'1,2')}
+ assert(d.every(l=>col(l,'VOUCHER').length<=20&&col(l,'TEXT').length<=60&&col(l,'TEXT').startsWith('MJ')));assert.equal(col(d[2],'JOURNALBATCHNUMBER'),col(d[0],'JOURNALBATCHNUMBER')+'R');assert.equal(col(d[2],'TRANSDATE'),nextPeriod(q)+'-01');
+ const [one,two,three]=db.journals36.slice(-3);assert.equal(one.export25.journal,'GenJrnl');assert(two.export25&&!three.export25,'the other company is still to export');assert.equal(ready36().length,1);
+ $('#reply36').value='lost';await handle15('deskX36Copy',one.uid);assert(files[1].name.startsWith('COPY-MJ')&&files[1].rows[0][0]==='JOURNALBATCHNUMBER');exportGrid=old;
+ // Posted in D365: main accounts only, D365's own voucher, our reference in the description
+ db.gl10.data['0/'+q].rows=[{a:'7100',v:5000},{a:'2100',v:-5000}].map(l=>({...l,d:one.date,j:'GNJL-000123',text:ref36(one)+' A long'}));assert.equal(state36(one),'Posted');assert.equal(state36(two),'Exported');
+ console.log('Journals: paste, balance, review, single export, reversal, GL confirmation, recurring drafts, D365 file and warnings passed.')
 }
 vm.runInContext('('+checkJournals.toString()+')()',ctx).catch(e=>{console.error(e);process.exitCode=1})
