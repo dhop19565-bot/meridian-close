@@ -250,7 +250,7 @@ function reviewPoints(was,t,me,bad){
 // Every supporting file a workspace refers to: close tasks, prepayment lines, adjustments, journals and custom app records.
 function fileRefs(w){
  const tasks=Object.values(w?.months||{}).flatMap(m=>m.tasks||[]),rows=(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>pg.rows||[]);
- return [...tasks,...(w?.journals36||[]),...rows].flatMap(r=>r.files||[]).concat([...tasks.flatMap(t=>t.pp?.items||[]),...(w?.adjust16||[])].map(r=>r.file)).filter(Boolean)
+ return [...tasks,...(w?.journals36||[]),...(w?.requests42||[]),...rows].flatMap(r=>r.files||[]).concat([...tasks.flatMap(t=>t.pp?.items||[]),...(w?.adjust16||[])].map(r=>r.file)).filter(Boolean)
 }
 function storedFile(w,f,fileInfo){
  const s=fileInfo(f.id);
@@ -377,6 +377,8 @@ const recordSpecs=[
   const v=Array.isArray(r.lines)?r.lines.map(l=>l?.v):[];
   if(['submitted','approved'].includes(r.status)&&(v.length<2||!v.every(Number.isSafeInteger)||v.reduce((n,x)=>n+x,0)!==0))return ['unbalanced','debits and credits do not agree.']
  }},
+ // Information requests: owner answers, reviewer asked and accepts.
+ {list:'requests42',noun:'Request',label:r=>r.title,content:['e','p','title','detail','due','task','answer','files','owner','reviewer']},
  // Custom app records live on their page and use id. The page is part of the key, so a record cannot move between apps.
  {list:'appRecords',noun:'App record',label:r=>r.label,content:['page','period','entity','values','files','review','owner','reviewer'],
   rows:w=>(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>(pg.rows||[]).map(r=>({...r,page:pg.id,uid:pg.id+'/'+r.id,label:pg.name+' · '+(r.values?.[pg.columns?.[0]?.key]||r.id)})))}

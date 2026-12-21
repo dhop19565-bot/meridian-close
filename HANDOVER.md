@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: information requests with due dates and files. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: more than one reviewer on a task. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Information requests (Claude Code, branch feature/information-requests)
+
+- Finance desk > Requests (dist/requests42.js, `db.requests42`). Ask, answer with text or files, accept or send back. Can hang off a close task, repeat monthly, or come from a CSV or Excel list.
+- Rows use the shared review-record shape (`recordSpecs` in worker.cjs), so only the person asked can answer and only the person who asked can accept. Files are held by the server.
+- Open requests stop a month being locked and show in the close pack checks.
+- Tests: test-requests.cjs.
 
 ### 2026-12-21: Match any two sources (Claude Code, branch feature/match-any)
 
