@@ -25,7 +25,11 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 | 7 | Notifications by Slack or Teams | Yes | Yes | Built, one channel, not tried on a live one. No email. |
 | 8 | Controls library and testing | Partly | Yes | Built |
 | 9 | Materiality thresholds on reconciliations | Yes | Yes | Built |
-| 10 | Foreign currency balances | Yes | Yes | Next (GBP only) |
+| 10 | Revalue foreign currency balances | Yes | Yes | Built |
+| 11 | Company books in another currency, and group translation | Yes | Yes | To do |
+| 12 | Second reviewer on journals and adjustments | Yes | Yes | To do |
+| 13 | Matching sets that update a reconciliation | Yes | Yes | To do |
+| 14 | Email notifications, and direct messages | Yes | Yes | To do |
 
 ## Already covered
 
