@@ -20,10 +20,10 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
-1. Review and merge `feature/d365-close-checks`.
+1. Review and merge `feature/d365-close-checks`, then `feature/d365-odata` (stacked).
 2. Click through the D365 flow in a real browser with the fixtures (import GL → Check D365 TB → Intercompany → Cash matching → Controller monitor). Only simulated-DOM tests have run so far.
 3. Move controls onto the worker: authentication, server-side approvals, append-only audit log.
-4. Live read-only D365 OData adapter implementing the same interface (needs a sandbox tenant).
+4. Wire the live adapter into the worker (`/ledger` route used by Refresh Dynamics) behind the same reject-or-preview flow, then test against a D365 sandbox tenant to confirm the collection name, field names and PostingLayer enum literal.
 
 ## Open questions
 
@@ -33,6 +33,13 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Live read-only D365 OData adapter (Claude Code, branch feature/d365-odata, stacked on feature/d365-close-checks)
+
+- `dist/erp-d365-odata.js`: `createD365ODataAdapter`, a `kind: 'live'` adapter. It uses an Entra client-credentials token (cached), `GeneralJournalAccountEntries` with cross-company, date range, company and Current-layer filters, and paged `@odata.nextLink` locked to the same origin and path, with page and line caps. JSON rows go through the same validator as CSV.
+- `dist/erp-d365.js`: validation split into `d365ReadGLRows` (shared by CSV and OData) and `d365Fail`. Lines carry `source` ('d365-file' or 'd365-odata').
+- `test-d365-odata.cjs`: a mocked D365 + Entra. Covers parity with the file import for the same month, filters, the year boundary, token reuse, 401/429/500, foreign next-link, a missing value array, page cap, an unbalanced page, a tax-layer line, network errors, and that the secret never leaks.
+- Not wired into the worker or UI. Never tested against a live tenant.
 
 ### 2026-12-21: D365 intercompany, bank and capitalisation checks (Claude Code, branch feature/d365-close-checks)
 
