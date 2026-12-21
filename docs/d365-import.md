@@ -33,7 +33,9 @@ await erpAdapter('d365-file').readGL(csvText, {
   entities: ['LKUK', 'FWUK'],       // optional allow-list
   periods: ['2026-11'],             // optional allow-list (YYYY-MM)
   chart: d365ParseChart(chartCsv),  // optional: rejects unknown accounts, enables dimension checks
-  requiredDimensions: ['Department'] // warn when blank on Revenue/Expense accounts
+  requiredDimensions: ['Department'], // warn when blank on Revenue/Expense accounts
+  counterpartyDimension: 'Intercompany',      // IC counterparty from a dimension segment or column
+  counterpartyByAccount: { '131010': 'FWUK' } // or per main account (chart Counterparty also works)
 })
 ```
 
@@ -41,7 +43,11 @@ await erpAdapter('d365-file').readGL(csvText, {
 
 `bad-csv`, `empty-file`, `missing-column`, `duplicate-column`, `row-too-wide`, `missing-entity`, `unknown-entity`, `bad-date`, `period-out-of-range`, `missing-voucher`, `wrong-posting-layer`, `account-format`, `account-mismatch`, `missing-account`, `unknown-account`, `wrong-currency`, `missing-amount`, `bad-amount`, `bad-iscredit`, `sign-mismatch`, `duplicate-line`, `unbalanced-voucher`.
 
-Warnings: `zero-amount`, `missing-line-id`, `missing-dimension`.
+Warnings: `zero-amount`, `missing-line-id`, `missing-dimension`, `self-counterparty`.
+
+### Intercompany
+
+Both common D365 setups are supported. The counterparty comes from the `counterpartyDimension` when a line has it, otherwise from `counterpartyByAccount`, otherwise from the chart's Counterparty column. It lands in `line.counterparty` and in the `Counterparty` column of `erpToLedgerGrid`, which the Intercompany module (inter18) reads. In the app, set these under Import GL > D365 settings, and list the IC receivable and payable accounts (comma-separated) under Intercompany > Accounts.
 
 ## Trial balance
 

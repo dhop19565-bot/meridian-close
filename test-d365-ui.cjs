@@ -20,6 +20,7 @@ const xml=txt=>({getElementsByTagNameNS(ns,k){
 Object.assign(ctx,{File,xml,DecompressionStream});
 ctx.GL=fs.readFileSync(path.join(__dirname,'fixtures','d365','gl-entries.csv'),'utf8');
 ctx.TB=fs.readFileSync(path.join(__dirname,'fixtures','d365','trial-balance.csv'),'utf8');
+ctx.STMT=fs.readFileSync(path.join(__dirname,'fixtures','d365','bank-statement-lines-LKUK-2026-11.csv'),'utf8');
 ctx.fileOf=(name,text)=>({name,size:text.length,text:async()=>text});
 // The GL import screen recognises a D365 export, validates it with the d365-file adapter and stages it via ledger10.
 async function checkD365ui(){
@@ -35,8 +36,14 @@ async function checkD365ui(){
  // Hostile text in a rejected file is escaped
  await file10(fileOf('<b>x</b>.csv','DataArea,AccountingDate,Voucher,LedgerAccount,AccountingCurrencyAmount,IsCredit\n<img>,bad,V,1,1,No'));
  h=$('#panel').innerHTML;assert(h.includes('&lt;b&gt;x&lt;/b&gt;.csv')&&!h.includes('<img>'));
+ // D365 settings: intercompany by account (the synthetic data uses one account per counterparty)
+ d365Settings10();$('#d365icacc').value='131010=fwuk\n131020=LKUK\n211010=FWUK\n211020=LKUK';$('#d365icdim').value='';
+ $('#d365dims').value='BusinessUnit, Department, CostCenter';d365Save10();
+ assert.deepEqual({...db.d365opts.icAccounts},{'131010':'FWUK','131020':'LKUK','211010':'FWUK','211020':'LKUK'});
+ d365Settings10();$('#d365icacc').value='131010 FWUK';assert.throws(()=>d365Save10(),/Check intercompany account line/);
+ $('#d365icacc').value='';$('#d365dims').value='Bad dim';assert.throws(()=>d365Save10(),/dimension names/);
  // Accepted: recognised, validated, then the normal mapping and preview steps
- await file10(fileOf('gl-entries.csv',GL));
+ import10();await file10(fileOf('gl-entries.csv',GL));
  h=$('#panel').innerHTML;
  assert(h.includes('Dynamics 365 GL export recognised. 431 lines passed validation'),h.slice(0,400));
  assert(h.includes('Match company codes'));
@@ -70,9 +77,30 @@ async function checkD365ui(){
  assert($('#panel').innerHTML.includes('Unknown company code ZZUK'));
  tbStart36();await tbFile36(fileOf('tb.csv','LegalEntity,Period,MainAccount,OpeningBalance,Debit,Credit,ClosingBalance\nLKUK,2026-13,110100,1,0,0,1'));
  assert($('#panel').innerHTML.includes('D365 trial balance rejected')&&$('#panel').innerHTML.includes('Row 2 · Period'));
+ // Planted issues surface in the existing modules once the D365 GL is imported
+ const home=db.period;
+ handle18('Set');$('#due18').value='131010, 131020';$('#owe18').value='211010, 211020';handle18('Save');
+ await handle30('New');$('#name30').value='x';$('#min30').value='100';$('#below30').value='50';await assert.rejects(handle30('Save'),/Check monitor/);
+ await handle30('New');$('#name30').value='Capitalised below threshold';$('#type30').value='debit';$('#min30').value='0';$('#below30').value='10,000';$('#prefix30').value='1601';$('#term30').value='';await handle30('Save');
+ entity=-1;
+ // Intercompany (inter18): per-counterparty IC accounts; November fee differs by £2,500, settlement matches
+ db.period='2026-11';
+ const pairs=pairs18(),ic=pairs.find(g=>g.ref==='ICMF-202611');
+ assert.equal(ic.status,'Difference');assert.equal(Math.abs(ic.net),250000);assert.deepEqual([ic.e,ic.partner].sort(),[0,1]);
+ assert.deepEqual(pairs.filter(g=>g!==ic).map(g=>[g.ref,g.status]),[['ICMF-202610','Matched']]);
+ // Bank (bank31): November statement vs GL leaves exactly the two unposted items, £1,115.40
+ const s31=parse31(STMT,0,'110100'),r31=recon31(s31);
+ assert.equal(r31.delta,111540);
+ assert.deepEqual(r31.b.filter(i=>!r31.auto.some(m=>m.b.includes(i))).map(i=>s31.bank[i].id),['STMT-LK-2611-901','STMT-LK-2611-902']);
+ // Mispost (control30): fixed asset debits below a £10,000 capitalisation threshold
+ db.period='2026-10';
+ const hits=hits30(db.monitors30.at(-1));
+ assert.equal(hits.length,1);assert.equal(hits[0].e,1);assert.equal(hits[0].v,625000);
+ db.period='2026-09';assert.equal(hits30(db.monitors30.at(-1)).length,0);
+ db.period=home;
  // Non-D365 CSVs still go through the generic mapper untouched
  await file10(fileOf('plain.csv','Date,Account,Voucher,Amount\n01/12/2026,1000,V1,5.00'));
  assert(!$('#panel').innerHTML.includes('Dynamics 365'));
- console.log('D365 GL import screen and TB tie-out: recognition, rejection, escaping, staging, company codes, agreed and differing TBs passed.')
+ console.log('D365 GL import screen and TB tie-out: recognition, rejection, escaping, staging, company codes, agreed and differing TBs, D365 settings, intercompany, bank and capitalisation checks passed.')
 }
 vm.runInContext('('+(checkD365ui).toString()+')()',ctx).catch(e=>{console.error(e);process.exitCode=1})
