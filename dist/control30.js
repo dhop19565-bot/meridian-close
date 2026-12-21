@@ -1,7 +1,7 @@
 
 'use strict';
 function tabs30(list){
- const keys=['',...modules16.map(m=>m.id)],groups={'Review':['X30','X39','','J','X36','X38','X42','X25','X26'],'Registers':['X27','X35U','X35B','X28','X35L','X29','X35S'],'Cash & group':['X31','X41','IC','X32','G','C'],'Reporting':['M','X33','Pack'],'Setup':['X34','X40','Access','X35']};
+ const keys=['',...modules16.map(m=>m.id)],groups={'Review':['X30','X50','X39','','J','X36','X38','X42','X25','X26'],'Registers':['X27','X35U','X35B','X28','X35L','X29','X35S'],'Cash & group':['X31','X41','IC','X32','G','C'],'Reporting':['M','X33','Pack'],'Setup':['X34','X40','Access','X35']};
  const selected=Object.keys(groups).find(g=>groups[g].includes(keys[view16]))||'Review';
  return `<div class="groups30">${Object.entries(groups).map(([label,ids])=>btn15(label,'View:'+keys.indexOf(ids.find(k=>keys.includes(k))),'',selected===label?'on30':'')).join('')}</div><div class="tabs">${groups[selected].map(k=>keys.indexOf(k)).filter(i=>i>=0).map(i=>btn15(list[i],'View:'+i,'',view16===i?'active':'')).join('')}</div>`
 }

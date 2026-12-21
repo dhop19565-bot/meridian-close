@@ -44,6 +44,15 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Month-end organiser (Claude Code, branch claude/project-thread-bz5igd)
+
+- First stage of the close agents Darcy asked for: an organiser, then a bank rec agent under its own sign-in. A pre-reviewer and more preparers are later stages. People keep every approval.
+- Finance desk > Organiser. dist/organiser50.js holds the rules (no browser code, reads only) and dist/organiser-ui50.js the screen. It uses no AI.
+- Order: the date a task is needed, which is the earliest of its own due date and the due dates of everything waiting for it, then how many tasks it holds up. It also lists what each blocked task is really waiting for, who to chase, and due dates that cannot work.
+- Chasing gives a message to copy. Nothing is sent.
+- `w.agents50` (team positions that are agents) is read here and added by the next PR. Agents are never chased.
+- Tests: test-organiser.cjs.
+
 ### 2026-12-21: Information requests (Claude Code, branch feature/information-requests)
 
 - Finance desk > Requests (dist/requests42.js, `db.requests42`). Ask, answer with text or files, accept or send back. Can hang off a close task, repeat monthly, or come from a CSV or Excel list.
