@@ -1,0 +1,28 @@
+MainAccount,Name,Type,Counterparty
+110100,Bank - current account,Asset,
+120100,Trade receivables,Asset,
+131010,Intercompany receivable - FWUK,Asset,FWUK
+131020,Intercompany receivable - LKUK,Asset,LKUK
+140100,Prepayments,Asset,
+160100,Fixed assets - cost,Asset,
+160900,Fixed assets - accumulated depreciation,Asset,
+210100,Trade payables,Liability,
+211010,Intercompany payable - FWUK,Liability,FWUK
+211020,Intercompany payable - LKUK,Liability,LKUK
+220100,Accruals,Liability,
+230100,VAT control,Liability,
+240100,PAYE and NI payable,Liability,
+310100,Share capital,Equity,
+320100,Retained earnings,Equity,
+401100,Sales - services,Revenue,
+402100,Intercompany management fee income,Revenue,
+501100,Direct costs,Expense,
+601100,Salaries,Expense,
+602100,Rent and rates,Expense,
+603100,Utilities,Expense,
+604100,IT and software,Expense,
+605100,Professional fees,Expense,
+606100,Depreciation,Expense,
+607100,Intercompany management fee expense,Expense,
+608100,Bank charges,Expense,
+609100,Cleaning and maintenance,Expense,

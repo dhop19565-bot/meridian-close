@@ -1,0 +1,16 @@
+id,date,amount,description
+STMT-5637144886,2026-11-09,18855.20,Receipt - Stanmore Leisure
+STMT-5637144888,2026-11-12,16540.31,Receipt - Thistle Dental
+STMT-5637144890,2026-11-15,23319.61,Receipt - Thistle Dental
+STMT-5637144892,2026-11-18,8771.30,Receipt - Thistle Dental
+STMT-5637144894,2026-11-21,31174.34,Receipt - Stanmore Leisure
+STMT-5637144915,2026-11-20,-35737.81,Payment - Copperline Subcontracting
+STMT-5637144917,2026-11-21,-17400.00,Payment - Westbury Property Management
+STMT-5637144919,2026-11-22,-3724.62,Payment - Northern Grid Energy
+STMT-5637144921,2026-11-23,-5195.50,Payment - Byteworks IT
+STMT-5637144927,2026-11-25,-49543.83,Payroll 2026-11
+STMT-5637144929,2026-11-19,-23178.95,HMRC PAYE and NI
+STMT-5637144935,2026-11-28,-37.25,Bank charges
+STMT-5637145005,2026-11-15,25000.00,Receipt management fee from FWUK
+STMT-LK-2611-901,2026-11-30,1200.00,BACS receipt Quayside Hotels ref INV-LKUK-20261104
+STMT-LK-2611-902,2026-11-30,-84.60,Card terminal fees November
