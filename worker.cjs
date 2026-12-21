@@ -161,7 +161,7 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
   if(was?.phase===2&&t.phase===2&&!same(was,t,['owner','reviewer','reviewer2']))violations.push({...who,rule:'reassigned-in-review',message:label+': return the task before changing its preparer or reviewer.'});
   // Submission is the preparer's act, or automatic (engine rule: matching set to auto, balances agree, not on hold).
   // The browser can merge quick saves, so an automatic submission may arrive together with its approval.
-  const auto=!!(was?.auto??t.auto)&&!was?.hold&&!!t.code&&t.gl!=null&&t.gl===t.source&&!core.openItems(t).length&&!!t.proof?.trim();
+  const auto=!!(was?.auto??t.auto)&&!was?.hold&&!!t.code&&core.unexplained(t)===0&&!core.openItems(t).length&&!!t.proof?.trim();
   if(t.phase===2&&was?.phase!==2&&!auto&&t.owner!==me)violations.push({...who,rule:me<0?'no-identity':'not-preparer',message:label+': only '+(people[t.owner]||'the assigned preparer')+' can submit this.'});
   // Reviewers do not write the evidence they sign, unless the balance is recalculated from a prepayment schedule or linked app.
   if(was&&was.phase!==3&&me>=0&&[t.reviewer,t.reviewer2].includes(me)&&!same(was,t,['source','proof'])&&!derived(after,was,t,p))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
@@ -186,6 +186,10 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
   }
   reviewPoints(was,t,me,(rule,text)=>violations.push({...who,rule,message:label+': '+text}));
   if(t.code&&t.phase>=2&&was?.phase!==t.phase&&core.unexplained(t)!==0)violations.push({...who,rule:'unexplained-difference',message:label+': the balances differ and open items do not explain all of it.'});
+  // Only the close lead sets how small a difference is accepted. A rolled-forward task keeps last month's limit.
+  const month0=new Date(Date.parse(p+'-01T00:00Z')-86400000).toISOString().slice(0,7),limit0=was?was.limit45:after.months[month0]?.tasks.find(x=>x.id===t.id&&x.code===t.code)?.limit45;
+  if((t.limit45||0)!==(limit0||0)&&(before?.lead!==me||me<0))violations.push({...who,rule:'not-lead',message:label+': only the close lead can change what difference is accepted.'});
+  else if(was&&was.phase>=2&&t.phase>=2&&(t.limit45||0)!==(was.limit45||0))violations.push({...who,rule:'edited-in-review',message:label+': return the task before changing what is accepted.'});
   // First of two reviews: signed by the first reviewer on submitted work, and the work then stays as it was signed.
   if(t.first44){
    const fixed=!!was&&same(was,t,['gl','source','proof','entity','code'])&&items(was)===items(t)&&files(was)===files(t);

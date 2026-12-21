@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: materiality thresholds on reconciliations, then foreign currency. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: foreign currency balances. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Accepted differences (Claude Code, branch feature/accepted-differences)
+
+- The close lead sets how small an unexplained difference can be accepted (`t.limit45`, Close control). `residual(t)` is the true figure. `unexplained(t)` is zero when it is within the limit, and is what status and sign-off use.
+- What is accepted is shown on the task, written to the activity log at submission and approval, and totalled in Close control. The controls test still uses the true figure.
+- The worker refuses a limit set by anyone but the lead.
+- Tests: test-accepted-differences.cjs.
 
 ### 2026-12-21: Controls library and testing (Claude Code, branch feature/controls-testing)
 
