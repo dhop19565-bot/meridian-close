@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,rolesClash,testFault43,locked,monthSeal,lockProblems,assignee,waiting,holidays})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,needsSecond,rolesClash,testFault43,locked,monthSeal,lockProblems,assignee,waiting,holidays})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -228,6 +228,7 @@ function reviewLocks(before,after,me,approvals,violations){
  if(!before)return;
  const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),lead=before.lead;
  if(!eq(lead,after.lead)&&me!==lead)violations.push({rule:'not-lead',message:'Only the close lead can hand over the lead role.'});
+ if(!eq(before.secondFrom47,after.secondFrom47)&&(me<0||me!==lead))violations.push({rule:'not-lead',message:'Only the close lead can change when a second reviewer is needed.'});
  for(const p of new Set([...Object.keys(before.months),...Object.keys(after.months||{})])){
   const was=before.months[p],now=after.months?.[p],a=was?.lockLog38||[],b=now?.lockLog38||[],bad=(rule,text)=>violations.push({record:'month',period:p,rule,message:p+': '+text});
   if(was?.lock38&&!now){bad('locked','a locked month cannot be removed.');continue}
@@ -304,7 +305,7 @@ function reviewPrepayments(before,after,people,me,approvals,violations){
    if(!decided(r)){if(old&&decided(old))bad(r,'history-changed','a reviewed line cannot go back to pending.');continue}
    if(r.posted<p&&prior?.pp?.items.some(x=>x.status==='accepted'&&eq(x,r)))continue;
    const adj=r.desk17?(after.adjust16||[]).find(a=>a.uid===r.uid):null;
-   if(!old&&adj&&adj.status==='approved'&&adj.kind==='Prepayment'&&adj.e===t.entity&&adj.p===p&&adj.reviewer===r.reviewedBy&&r.status==='accepted'&&facts.every(k=>eq(adj[k]??null,r[k]??null))){
+   if(!old&&adj&&adj.status==='approved'&&adj.kind==='Prepayment'&&adj.e===t.entity&&adj.p===p&&(core.second(adj)??adj.reviewer)===r.reviewedBy&&r.status==='accepted'&&facts.every(k=>eq(adj[k]??null,r[k]??null))){
     if((before?.adjust16||[]).find(a=>a.uid===r.uid)?.status==='submitted')continue
    }
    if(me<0)bad(r,'no-identity','your login is not linked to a team member, so it cannot review this line.');
@@ -383,10 +384,10 @@ function reviewNotes(before,after,people,me,approvals,violations){
 // Review-controlled records outside the close checklist. Each has uid, owner and reviewer (indexes into people) and a status.
 // Content keys must not change while a decision is taken, or after approval without reopening.
 const recordSpecs=[
- {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','led','bal','splits','value','file','owner','reviewer'],check:(r,was)=>was?.export25&&JSON.stringify(r.export25)!==JSON.stringify(was.export25)?['exported','it has been exported, and that record cannot change.']:r.splits&&(!Array.isArray(r.splits)||!r.splits.every(x=>Number.isSafeInteger(x?.v)&&x.v>0)||r.splits.reduce((n,x)=>n+x.v,0)!==r.value)?['unbalanced','its split does not add up to the amount.']:null},
+ {list:'adjust16',noun:'Adjustment',value:r=>r.value,label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','led','bal','splits','value','file','owner','reviewer'],check:(r,was)=>was?.export25&&JSON.stringify(r.export25)!==JSON.stringify(was.export25)?['exported','it has been exported, and that record cannot change.']:r.splits&&(!Array.isArray(r.splits)||!r.splits.every(x=>Number.isSafeInteger(x?.v)&&x.v>0)||r.splits.reduce((n,x)=>n+x.v,0)!==r.value)?['unbalanced','its split does not add up to the amount.']:null},
  {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']},
  // Journals must balance to be reviewed, and an exported one may already be in the ERP, so it is corrected with a new journal.
- {list:'journals36',noun:'Journal',label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','files','owner','reviewer'],check(r,was){
+ {list:'journals36',noun:'Journal',value:r=>(r.lines||[]).reduce((n,l)=>n+Math.max(0,l?.v||0),0),label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','files','owner','reviewer'],check(r,was){
   if(was?.export25&&(r.status!=='approved'||JSON.stringify(r.export25)!==JSON.stringify(was.export25)))return ['exported','it has been exported. Correct it with a new journal.'];
   const v=Array.isArray(r.lines)?r.lines.map(l=>l?.v):[];
   if(['submitted','approved'].includes(r.status)&&(v.length<2||!v.every(Number.isSafeInteger)||v.reduce((n,x)=>n+x,0)!==0))return ['unbalanced','debits and credits do not agree.']
@@ -401,7 +402,7 @@ const recordSpecs=[
   rows:w=>(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>(pg.rows||[]).map(r=>({...r,page:pg.id,uid:pg.id+'/'+r.id,label:pg.name+' · '+(r.values?.[pg.columns?.[0]?.key]||r.id)})))}
 ];
 function reviewRecords(spec,before,after,people,me,approvals,violations){
- const same=(a,b)=>spec.content.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
+ const same=(a,b)=>[...spec.content,'reviewer2'].every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
  const list=w=>spec.rows?spec.rows(w):w?.[spec.list]||[];
  const old=new Map(list(before).filter(r=>r?.uid).map(r=>[r.uid,r])),seen=new Set();
  const bad=(r,rule,text)=>violations.push({record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null,rule,message:spec.noun+' '+(spec.label(r)||r.uid)+': '+text});
@@ -411,9 +412,20 @@ function reviewRecords(spec,before,after,people,me,approvals,violations){
   if(seen.has(r.uid)){bad(r,'duplicate-id','this record appears twice.');continue}
   const was=old.get(r.uid),st=r.status,ws=was?.status;seen.add(r.uid);
   const fault=spec.check?.(r,was,after);if(fault){bad(r,...fault);continue}
+  // Two reviewers: the first review is recorded while the record stays submitted, and any other step clears it.
+  const two=core.second(r),clash=()=>core.rolesClash(r.owner,r.reviewer,two)&&(bad(r,'self-approval','preparer and reviewer are the same person.'),true);
+  const short=()=>two===null&&spec.value&&core.needsSecond(before||after,spec.value(r))&&(bad(r,'second-needed','this amount needs a second reviewer.'),true);
+  if(r.first44&&JSON.stringify(was?.first44??null)!==JSON.stringify(r.first44)){
+   if(st!=='submitted'||ws!=='submitted'||two===null||was.first44||!same(was,r)){bad(r,'skipped-review','only submitted, unchanged work can be reviewed.');continue}
+   if(r.first44.by!==me){bad(r,'not-reviewer','a review must be recorded under your own name.');continue}
+   if(!clash()&&ident(r,r.reviewer,'do the first review'))approvals.push({action:spec.noun.toLowerCase()+' first review done',record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null});
+   continue
+  }
+  if(r.first44&&!['submitted','approved','retired'].includes(st)||st==='submitted'&&ws!=='submitted'&&r.first44){bad(r,'history-changed','an earlier review does not carry over.');continue}
+  if(st===ws&&was?.first44&&!r.first44){bad(r,'history-changed','a recorded review cannot be removed.');continue}
   if(!was){
    if(['approved','returned','retired'].includes(st))bad(r,'created-approved','a record cannot be created already decided.');
-   else if(st==='submitted'&&ident(r,r.owner,'submit as the preparer')&&r.owner===r.reviewer)bad(r,'self-approval','preparer and reviewer are the same person.');
+   else if(st==='submitted'&&ident(r,r.owner,'submit as the preparer'))clash()||short();
    continue
   }
   if(st===ws){
@@ -424,13 +436,15 @@ function reviewRecords(spec,before,after,people,me,approvals,violations){
   }
   if(st==='approved'||st==='returned'&&ws==='submitted'){
    if(ws!=='submitted'){bad(r,'skipped-review','only a submitted record can be approved.');continue}
-   if(r.owner===r.reviewer){bad(r,'self-approval','preparer and reviewer are the same person.');continue}
+   if(clash())continue;
+   if(st==='approved'&&short())continue;
+   if(st==='approved'&&two!==null&&!was.first44){bad(r,'first-review-missing',(people[r.reviewer]||'the first reviewer')+' reviews this first.');continue}
    if(!same(was,r)){bad(r,'edited-on-approval','the figures or assignment changed in the same save as the decision.');continue}
-   if(ident(r,r.reviewer,(st==='approved'?'approve':'return')+' this'))approvals.push({action:spec.noun.toLowerCase()+' '+st,record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null});
+   if(ident(r,core.reviewerNow(was),(st==='approved'?'approve':'return')+' this'))approvals.push({action:spec.noun.toLowerCase()+' '+st,record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[core.reviewerNow(was)]??null});
   }
   else if(ws==='approved'&&st==='retired'){if(ident(r,r.reviewer,'retire this approval'))approvals.push({action:spec.noun.toLowerCase()+' retired',record:spec.list,uid:r.uid,name:spec.label(r)??null})}
   else if(ws==='approved'){if(ident(r,r.owner,'reopen this approval'))approvals.push({action:spec.noun.toLowerCase()+' reopened',record:spec.list,uid:r.uid,name:spec.label(r)??null})}
-  else if(st==='submitted')ident(r,r.owner,'resubmit as the preparer')
+  else if(st==='submitted'&&ident(r,r.owner,'resubmit as the preparer'))clash()||short()
  }
  for(const [uid,r] of old)if(r.status==='approved'&&!seen.has(uid))bad(r,'deleted-after-approval','approved records cannot be deleted.');
 }

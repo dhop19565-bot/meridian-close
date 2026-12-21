@@ -60,7 +60,8 @@ async function handleUsage35(a,x){
 modules16.push({id:'X35U',name:'Usage',body:usageBody35,handle:handleUsage35})
 function work35(){
  const work=[];
- for(const r of period17().filter(l=>l.status==='submitted'))work.push({owner:r.reviewer,title:r.vendor,sub:r.kind+' · '+gbp(r.value),company:r.e,label:'Review',action:'deskJOpen:'+db.adjust16.indexOf(r),rank:1,icon:'check'});
+ for(const r of period17().filter(l=>l.status==='submitted'))work.push({owner:reviewerNow(r),title:r.vendor,sub:r.kind+' · '+gbp(r.value),company:r.e,label:'Review',action:'deskJOpen:'+db.adjust16.indexOf(r),rank:1,icon:'check'});
+ for(const r of list36().filter(l=>['submitted','returned'].includes(l.status))){const review=r.status==='submitted';work.push({owner:review?reviewerNow(r):r.owner,title:r.name,sub:'Journal · '+gbp(total36(r)),company:r.e,label:review?'Review':'Fix',action:'deskX36Open:'+r.uid,rank:1,icon:review?'check':'file'})}
  for(const kind of Object.keys(schemas27)){
   for(const r of registerRows27(kind).filter(l=>l.status!=='approved'))work.push({owner:r.status==='returned'?r.owner:r.reviewer,title:r.name,company:r.e,sub:schemas27[kind].name+' · '+r.status,label:'Open',action:'desk'+routes35[kind]+'Open:'+r.uid,rank:1,icon:'file'})
  }

@@ -48,6 +48,20 @@ const second=t=>Number.isInteger(t.reviewer2)?t.reviewer2:null;
 const reviewerNow=t=>second(t)!==null&&t.first44?t.reviewer2:t.reviewer;
 const reviewerNames=(t,people=team)=>people[t.reviewer]+(second(t)===null?'':', then '+people[t.reviewer2]);
 const rolesClash=(owner,reviewer,reviewer2)=>owner===reviewer||reviewer2!=null&&[owner,reviewer].includes(reviewer2);
+// Journals and suggested adjustments use the same two fields. From secondFrom47 pennies upwards a second reviewer is required.
+const needsSecond=(w,value)=>w.secondFrom47>0&&Math.abs(value)>=w.secondFrom47;
+function setSecond47(w,limit,who){
+ if(who!==w.lead)throw Error('Only the close lead can change when a second reviewer is needed.');
+ if(!Number.isSafeInteger(limit)||limit<0||limit>1e13)throw Error('Enter an amount in pounds, or 0 to turn this off.');
+ w.secondFrom47=limit||undefined;note(w.months[w.period],null,who,limit?'Journals and adjustments of '+gbp(limit)+' or more now need a second reviewer':'A second reviewer is no longer required by amount')
+}
+// Records the first of two reviews. Returns false when the decision is the final one.
+function firstReview47(w,r,value,who){
+ if(who!==reviewerNow(r)||rolesClash(r.owner,r.reviewer,second(r)))throw Error('Use the assigned independent reviewer.');
+ if(second(r)===null){if(needsSecond(w,value))throw Error('This needs a second reviewer. Return it so one can be added.');return false}
+ if(r.first44)return false;
+ r.first44={by:who,at:new Date().toISOString()};return true
+}
 function invalidate(m,t,reason,force=false){
  if(force||t.phase>=2){
   t.phase=1;t.first44=null;
