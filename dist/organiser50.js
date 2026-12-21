@@ -4,11 +4,11 @@
 const agent50=(w,i)=>(w.agents50||[]).includes(i);
 // Who has to act on a task, and what they have to do. An open review note is with whoever did not write last.
 function turn50(t){
- const p=t.phase===2&&openPoints(t).find(p=>(p.replies.at(-1)?.by??p.by)!==t.reviewer);
- if(p)return {who:t.reviewer,what:'Answer and clear the review note'};
+ const p=t.phase===2&&openPoints(t).find(p=>(p.replies.at(-1)?.by??p.by)!==reviewerNow(t));
+ if(p)return {who:reviewerNow(t),what:'Answer and clear the review note'};
  const q=openPoints(t)[0];
- if(q&&t.phase===2)return {who:q.by===t.reviewer?q.to:q.by,what:'Answer the review note'};
- if(t.phase===2)return {who:t.reviewer,what:'Review and approve or return'};
+ if(q&&t.phase===2)return {who:q.by===reviewerNow(t)?q.to:q.by,what:'Answer the review note'};
+ if(t.phase===2)return {who:reviewerNow(t),what:'Review and approve or return'};
  if(t.hold)return {who:t.owner,what:'Fix what was sent back'};
  if(t.code&&(t.gl==null||t.source==null))return {who:t.owner,what:'Add the missing balance'};
  if(unexplained(t))return {who:t.owner,what:'Resolve or explain the '+gbp(Math.abs(unexplained(t)))+' difference'};

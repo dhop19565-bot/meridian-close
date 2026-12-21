@@ -41,6 +41,7 @@ Link each login to a team member with `"person": "Maya Patel"` (it must match a 
 - is created already approved (`created-approved`)
 - was approved and its preparer, reviewer, company, account, balances or evidence change without being reopened first (`edited-after-approval`)
 - becomes approved while a review note is open (`open-notes`)
+- has a second reviewer and is approved without the first review (`first-review-missing`), or its figures change after the first review (`edited-in-review`)
 - has a review note edited or removed (`history-changed`), written under another name (`not-author`), or cleared by someone other than its raiser or the reviewer (`not-reviewer`)
 
 Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.

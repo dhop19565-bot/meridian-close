@@ -177,7 +177,7 @@ function planAction(a,i,x){
   return show('Escalate task',`<h2>${esc(t.name)}</h2><p>This will appear in ${esc(team[db.lead])}’s local inbox. No email is sent.</p>${area('blocker','What needs attention?')}${b('Escalate to lead','flag:'+i,'alert','primary')}`);
  case 'flag':swapEscalation(m,t,who,db.lead,val('blocker'));return finish('Added to close lead’s inbox');
  case 'delegate':{
-  const eligible=team.map((name,k)=>k===t.owner||k===t.reviewer?'':opt(k,name)).join('');
+  const eligible=team.map((name,k)=>[t.owner,t.reviewer,t.reviewer2].includes(k)?'':opt(k,name)).join('');
   return show('Reassign work',`<h2>${esc(t.name)}</h2><p>${esc(entities[t.entity])} · ${t.phase===2?'Review':'Preparation'} currently with ${esc(team[assignee(t)])}.</p>`+(eligible?`<label>New assignee<select id="newOwner">${eligible}</select></label>${b('Reassign','move:'+i,'','primary')}`:'<p>No eligible assignee. Preparers and reviewers must be different.</p>'))
  }
  case 'move':reassign(m,t,who,+val('newOwner'));return finish('Assignment updated');

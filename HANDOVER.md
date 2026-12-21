@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: more than one reviewer on a task. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: materiality thresholds on reconciliations, then foreign currency. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -52,6 +52,29 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Chasing gives a message to copy. Nothing is sent.
 - `w.agents50` (team positions that are agents) is read here and added by the next PR. Agents are never chased.
 - Tests: test-organiser.cjs.
+
+### 2026-12-21: Controls library and testing (Claude Code, branch feature/controls-testing)
+
+- Finance desk > Controls (dist/controls43.js). Library with a five-control starter set, tests on a random sample, and issues to fix.
+- The sample comes from a stored seed (`sample43` in dist/model.js), so the worker can prove the items were not picked. Some checks are answered from Meridian's own records (`autos43`) and stored when the sample is drawn.
+- Rules are in `testFault43`: the control owner cannot test or review, every check needs a result, a fail needs a note, and a test with a fail cannot conclude effective.
+- Controls, tests and issues span months, so they sit outside the month lock and do not write to a month's activity log.
+- Tests: test-control-testing.cjs.
+
+### 2026-12-21: Slack and Teams notifications (Claude Code, branch feature/notifications)
+
+- notify.cjs, called once per worker cycle. It compares the saved workspace with the copy from the last cycle, so it needs no hook in the save path. Off unless `notify` is in config.json and `MERIDIAN_NOTIFY_WEBHOOK` is set. Setup and limits are in docs/notifications.md.
+- Amounts, evidence and note text are never sent. Names are escaped for each service.
+- Not tried against a real Slack or Teams channel.
+- Tests: test-notifications.cjs.
+
+### 2026-12-21: Second reviewer (Claude Code, branch feature/second-reviewer)
+
+- A close task can have a second reviewer (`t.reviewer2`). The first review is `t.first44` while the task stays in phase 2, then the second reviewer approves. Use `reviewerNow(t)` for who the task is with, never `t.reviewer`.
+- Returning, reopening or resubmitting clears the first review. The worker enforces the order and refuses changed figures between the two reviews.
+- The checklist import and download have a Second reviewer column.
+- Journals, adjustments and registers still have one reviewer.
+- Tests: test-second-reviewer.cjs.
 
 ### 2026-12-21: Information requests (Claude Code, branch feature/information-requests)
 

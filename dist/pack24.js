@@ -68,7 +68,7 @@ async function pack24(include){
  files['IC-positions.csv']=csv24([['A','B','Open A','Open B','Activity A','Activity B','Closing A','Closing B','Net gap','Unmatched','Basis'],...matrix32().map(r=>[entities[r.e],entities[r.f],...[...(r.start?.values||[null,null]),...r.move,...r.end,r.gap].map(amount),r.open,r.start?.basis||''])]);
  files['Supporting-items.csv']=csv24(csv26());
  files['Posting-checks.csv']=csv24(csv25());
- files['01-Checklist.csv']=csv24([['Company','Task ID','Task','Account','Due','Preparer','Reviewer','Status','Ledger GBP','Support GBP','Gap GBP','Evidence'],...s.tasks.map(t=>[entities[t.entity],t.id,t.name,t.code||'',t.due,team[t.owner],team[t.reviewer],states[taskStatus(month(),t)],amount(t.gl),amount(t.source),amount(gap(t)),t.proof])]);
+ files['01-Checklist.csv']=csv24([['Company','Task ID','Task','Account','Due','Preparer','Reviewer','Status','Ledger GBP','Support GBP','Gap GBP','Evidence'],...s.tasks.map(t=>[entities[t.entity],t.id,t.name,t.code||'',t.due,team[t.owner],reviewerNames(t),states[taskStatus(month(),t)],amount(t.gl),amount(t.source),amount(gap(t)),t.proof])]);
  const ids=new Set(s.tasks.map(t=>t.id));
  files['02-Task-history.csv']=csv24([['Task ID','UTC','User','Event'],...month().history.filter(h=>ids.has(h.id)).map(h=>[h.id,h.at,team[h.who]||h.who,h.msg])]);
  files['03-Adjustments.csv']=csv24([['Company','Type','Supplier','Estimate','Status','Owner','Reviewer','Basis','Decision'],...(db.adjust16||[]).filter(r=>scope.includes(r.e)&&r.p===p).map(r=>[entities[r.e],r.kind,r.vendor,amount(r.value),r.status==='excluded'?'Excluded':state17(r),team[r.owner],team[r.reviewer],r.note,r.decision])]);

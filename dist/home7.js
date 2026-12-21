@@ -6,7 +6,7 @@ const getFindings7=()=>scope4(studio().findings||[]).map(f=>({f,...detail7(db,f)
 const reviewsOpen7=()=>getFindings7().filter(v=>v.status==='Open');
 const journals7=()=>scope4(studio().runs).filter(l=>l.waiting);
 const openTask7=t=>t.phase!==3;
-const role7=t=>t.phase===2?t.reviewer:t.owner;
+const role7=t=>t.phase===2?reviewerNow(t):t.owner;
 function tip7(t){
  if(t.phase===3)return 'Approved';
  const wait=waiting(month(),t);
@@ -16,6 +16,7 @@ function tip7(t){
  if(ppPending(t))return 'Check the pending invoices before submitting.';
  if(unexplained(t))return 'Resolve or explain the '+gbp(Math.abs(unexplained(t)))+' difference.';
  if(openPoints(t).length)return openPoints(t).length+' open review note'+(openPoints(t).length>1?'s':'')+' to answer and clear.';
+ if(t.phase===2&&t.first44)return 'First review done by '+team[t.first44.by]+'. Check the evidence and approve or return.';
  if(t.phase===2)return 'Check the evidence and approve or return.';
  if(t.code&&(t.source===null||t.gl===null))return 'Add the missing reconciliation balance.';
  return t.phase===0?'Start the task and attach supporting evidence.':'Check the evidence and submit for review.'
