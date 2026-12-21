@@ -22,7 +22,7 @@ function status24(){
  ['Adjustment suggestions',candidates.length,'deskView:0'],
  ['Journal decisions or rechecks',adj.filter(r=>['Recheck','Awaiting review'].includes(state17(r))).length,'deskView:1'],
  ['Intercompany exceptions',pairs.filter(g=>!g.matched).length,'deskView:2'],
- ['Reconciliation differences',tasks.filter(t=>gap(t)).length,'nav:1'],
+ ['Unexplained reconciliation differences',tasks.filter(t=>unexplained(t)).length,'nav:1'],
  ['Stale variance notes',ledger.accounts.filter(a=>history13(a,ledger).stale).length,'nav:13']
  ];
  const state=checks.some(([,n])=>n)||!tasks.length?'DRAFT':'CHECKS-CLEAR';

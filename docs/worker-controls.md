@@ -57,6 +57,10 @@ Accepted decisions are audited as `adjustment approved`, `adjustment returned`, 
 - Only the preparer can submit a task (`not-preparer`, `no-identity`), and only a submitted task can be approved (`skipped-review`). The app's automatic submission still works: the task is set to auto, is not on hold, has evidence and its balances agree.
 - The reviewer cannot change the support amount or evidence of a task they review (`reviewer-evidence`). This includes the support CSV import, so the preparer or a third person must run it. Balances recalculated from a prepayment schedule or linked app are allowed.
 
+### Explained differences
+
+A reconciliation can be submitted and approved with a difference when its open items add up to the whole of it (`unexplained-difference`). Only the preparer can add or clear items (`not-preparer`), and not while the task is submitted or approved (`edited-in-review`, `edited-after-approval`). Automatic submission still needs an exact match with no open items.
+
 ### Variance explanations
 
 Notes in `gl10.notes` are append-only. A save is refused when an explanation is added under another name (`not-author`) or already reviewed (`created-approved`), when a review is by its author (`self-approval`), under another name (`not-reviewer`), or not on the latest note and current GL extract (`stale-review`), and when a saved note or review is edited or removed (`history-changed`). Accepted reviews are audited as `variance reviewed`.
@@ -74,4 +78,4 @@ Owners and reviewers are positions in the workspace team list, and the worker re
 - **Recalculated evidence**: a reviewer's save can change a reconciliation's support only when it equals what the prepayment schedule or linked app calculates.
 - Records and lines that appear twice are refused (`duplicate-id`).
 
-Not covered: dependencies, open reconciling items, bank matching groups, app designs and automation rules are checked in the browser only. Without an access file (local demo mode), nothing is enforced.
+Not covered: dependencies, bank matching groups, app designs and automation rules are checked in the browser only. Without an access file (local demo mode), nothing is enforced.

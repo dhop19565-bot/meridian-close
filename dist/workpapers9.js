@@ -28,8 +28,8 @@ function appBook9(v){
  ['Ledger at refresh',v.gl,v.at],['Approved support',balance,'Signed amounts from Records'],['Difference',diff,'Ledger less support'],['Unresolved records',String(d.missing),d.issue||(d.missing?'Review required':balance?'Check ledger and sign-off':'Awaiting records')]]},
  {name:'Records',title,sub:'Only approved records with a valid amount contribute to the total.',widths:[42,24,20,28,32,44],head:['Record','Signed GBP','Status','Approved by','Last update','Record ID'],rows})
 }
-const status9=t=>t.pending9||ppPending(t)?1:t.source==null||!t.proof?2:t.gl==null?3:gap(t)?4:5;
-const names9=['All accounts','Pending review','Missing support','Missing ledger','Differences','Agreed'];
+const status9=t=>t.pending9||ppPending(t)?1:t.source==null||!t.proof?2:t.gl==null?3:unexplained(t)?4:5;
+const names9=['All accounts','Pending review','Missing support','Missing ledger','Differences','Agreed or explained'];
 const origin9=t=>t.pp?'Prepayments':t.link9?'App records':t.activeFile?'Excel':t.map9?'Excel due':t.proof?'Manual':'Unlinked';
 let filter9=0,draft9=null;
 const list9=()=>scoped().filter(t=>t.code);
@@ -41,7 +41,7 @@ function workView9(){
  <div class="surface"><div class="line9 head9"><span>Account / company</span><span>Source</span><span>Ledger</span><span>Support</span><span>Difference</span><span>Balance check</span></div>
  ${shown.sort((a,b)=>[0,2,3,4,1,5][status9(a)]-[0,2,3,4,1,5][status9(b)]).map(t=>{
   const j=status9(t);
-  return `<button class="line9" data-do="w9Open:${t.id}"><span><strong>${t.code} · ${esc(codes[t.code]||t.name)}</strong><small>${esc(entities[t.entity])} · ${esc(short(t.owner))}</small></span><span>${origin9(t)}</span><span data-k="Ledger">${gbp(t.gl)}</span><span data-k="Support">${gbp(t.source)}</span><span data-k="Difference" class="${gap(t)?'late':''}">${gbp(gap(t))}</span><span><span class="badge s${[0,2,0,0,5,3][j]}">${['','Review inputs','Add support','Add ledger','Investigate','Agreed'][j]}</span>${ic('right')}</span></button>`
+  return `<button class="line9" data-do="w9Open:${t.id}"><span><strong>${t.code} · ${esc(codes[t.code]||t.name)}</strong><small>${esc(entities[t.entity])} · ${esc(short(t.owner))}</small></span><span>${origin9(t)}</span><span data-k="Ledger">${gbp(t.gl)}</span><span data-k="Support">${gbp(t.source)}</span><span data-k="Difference" class="${unexplained(t)?'late':''}">${gbp(gap(t))}</span><span><span class="badge s${[0,2,0,0,5,3][j]}">${['','Review inputs','Add support','Add ledger','Investigate',explained(t)?'Explained':'Agreed'][j]}</span>${ic('right')}</span></button>`
  }).join('')||`<div class="intro9">${all.length?'No accounts in this filter. '+b('Show all accounts','w9Filter:0','','link'):'Add a task with a ledger account to begin. '+b('Add task','add','plus')}</div>`}</div></div>`
 }
 function example9(t){return db.label==='Demo group'&&t.id===1&&db.period==='2026-12'&&t.code===1000}

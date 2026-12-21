@@ -156,6 +156,16 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   await refused('rev',(w,ts)=>{const t=one(ts,995);t.hold=false;t.phase=3},'skipped-review');
   assert.equal((await attempt('oth',(w,ts)=>{one(ts).phase=2})).code,200);
   assert.equal((await attempt('rev',(w,ts)=>{one(ts).phase=3})).code,200);
+  // Differences must be explained in full by the preparer's own open items
+  const item={date:'2026-12-30',reason:'Fictional uncleared payment',v:-50,by:O},diff={...plain,id:993,code:'9993',gl:100,source:150};
+  assert.equal((await attempt('oth',(w,ts)=>{ts.push(diff)})).code,200);
+  await refused('oth',(w,ts)=>{one(ts,993).phase=2},'unexplained-difference');
+  await refused('rev',(w,ts)=>{one(ts,993).items26=[item]},'not-preparer');
+  await refused('oth',(w,ts)=>{Object.assign(one(ts,993),{items26:[{...item,v:-49}],phase:2})},'unexplained-difference');
+  assert.equal((await attempt('oth',(w,ts)=>{Object.assign(one(ts,993),{items26:[item],phase:2})})).code,200);
+  await refused('oth',(w,ts)=>{one(ts,993).items26[0].reason='Changed'},'edited-in-review');
+  assert.equal((await attempt('rev',(w,ts)=>{one(ts,993).phase=3})).code,200);
+  await refused('oth',(w,ts)=>{one(ts,993).items26[0].reason='Changed'},'edited-after-approval');
   // Automatic submission and approval merged into one save is the app's own behaviour
   assert.equal((await attempt('rev',(w,ts)=>{one(ts,996).phase=3})).code,200);
   assert.equal((await attempt('oth',w=>{w.adjust16.push({...adj,uid:'adj-2'})})).code,200);

@@ -26,7 +26,7 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 
 1. Review and merge `feature/server-submission`, then `feature/server-prepay-app-reviews` (stacked).
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
-   a. Sign-off with explained differences. `act()` in model.js requires a zero gap and no open `items26`, so a normal bank rec with an uncleared payment cannot be signed. Allow it when open items explain the whole gap, and show them to the reviewer. Update the worker's `auto` and approval checks to match.
+   a. Done: sign-off with explained differences (branch `feature/rec-explained-signoff`, stacked on `feature/server-prepay-app-reviews`).
    b. Feed Cash matching (bank31) into the bank reconciliation: statement balance as support, unmatched lines as open items.
    c. Feed fixed asset, lease and bill schedules (schedules27) into their reconciliations.
    d. Create missing reconciliations from a trial balance import, so new balance sheet accounts are not missed.
@@ -42,6 +42,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Sign off reconciliations with explained differences (Claude Code, branch feature/rec-explained-signoff)
+
+- model.js: `unexplained(t)` is the gap less open items (`items26`). Submit and approve need it to be zero, instead of a zero gap and no items. Automatic submission still needs an exact match.
+- Status, alerts, differences counts, the close pack and the "difference" automation trigger now use the unexplained amount. The task panel lists open items to preparer and reviewer, and sign-off history records how many explained the difference.
+- worker.cjs enforces the same rule, and that only the preparer changes items before submission.
+- test-v26 asserted the old rule (explained differences blocked). That one assertion was changed on purpose. New test-rec-items.cjs.
 
 ### 2026-12-21: Worker-enforced prepayment, app record, workflow journal and finding reviews (Claude Code, branch feature/server-prepay-app-reviews, stacked on feature/server-submission)
 

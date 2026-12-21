@@ -19,8 +19,10 @@ const xml=txt=>({getElementsByTagNameNS(ns,k){
 }});
 Object.assign(ctx,{File,xml,DecompressionStream});
 async function check26(){
- const t=month().tasks[0];handle26('Show','1');$('#date26').value='2026-10-01';$('#amount26').value='250';$('#reason26').value='Cheque 9';handle26('Add','1');
- assert.equal(stats26(t).aged,1);assert.equal(stats26(t).unexplained,0);assert.throws(()=>act(month(),t,0,'submit'));
+ const t=month().tasks[0];assert.throws(()=>act(month(),t,0,'submit'));handle26('Show','1');$('#date26').value='2026-10-01';$('#amount26').value='250';$('#reason26').value='Cheque 9';handle26('Add','1');
+ assert.equal(stats26(t).aged,1);assert.equal(stats26(t).unexplained,0);
+ // Fully explained differences can be signed off (they were blocked before 2026-12-21). Partial ones are in test-rec-items.cjs.
+ act(month(),t,0,'submit');assert.equal(t.phase,2);act(month(),t,0,'reopen','Check');
  const next=roll(month(),'2027-01');$('#resolution260').value='Cleared';handle26('Clear','1|0');assert.equal(open26(t).length,0);assert.equal(open26(next.tasks[0]).length,1)
 }
 vm.runInContext('('+(check26).toString()+')()',ctx).catch(e=>{console.error(e);process.exitCode=1})
