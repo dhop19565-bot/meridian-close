@@ -44,6 +44,12 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: One-step start with sign-in (Claude Code, branch feature/easy-start)
+
+- Start_Meridian_Sign_In.command checks Node, runs sign-in-setup.cjs once (asks for a password, writes the access file) and opens the page. Every person in the first workspace gets a login with the same password, so it is for trying Meridian on one computer, not for real use.
+- Records go in "Meridian data" in the home folder, outside the program folder.
+- Tests: test-sign-in-setup.cjs. The script was run under bash on Linux, not on a Mac.
+
 ### 2026-12-21: Messy month end, and the checks it improved (Claude Code, branch feature/messy-month)
 
 - tools/make-messy-month.cjs writes a fictional month end for six companies, with an answer key. `node tools/make-messy-month.cjs <folder> 4000` gives about 85,000 lines, 12000 gives about 250,000. Do not commit its output.
