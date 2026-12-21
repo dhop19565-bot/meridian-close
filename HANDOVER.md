@@ -12,6 +12,8 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Decisions
 
+- 2026-12-21: Server-side controls (sign-in, roles, approvals, audit) come before further D365 connector work. PR #5 stays parked.
+
 - 2026-12-21: Code lives in git (private repo). Generated HTML and `build/` are gitignored. CI runs build.py on Node 24.
 - 2026-12-21: AGENTS.md is the single source of tool-neutral instructions. CLAUDE.md just points to it.
 - 2026-12-21: Do not build Meridian's own accounting engine. The V36 "balanced journal sandbox" proposed in the V35 handover is on hold. The ERP is the book of record and Meridian integrates with it.
@@ -29,6 +31,8 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Open questions
 
+- Darcy is unsure how their D365 marks intercompany lines, so both a dimension and per-counterparty accounts are supported (2026-12-21).
+
 - Confirm with Darcy that the V36 journal sandbox stays dropped in favour of ERP integration.
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
@@ -40,6 +44,37 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 - Explanations now have a status (Draft, Explained, Reviewed, Recheck). A different team member signs off the latest note (`review: {by, at}`); a new note or replaced extract needs review again. Header shows explained and reviewed counts. CSV adds reviewer, review time and comparison period.
 - dist/analysis11.js: `summarize11` takes a basis. Prior-year notes are keyed separately so they don't mix with month-on-month notes.
 - test-flux.cjs: imports the D365 fixture plus November shifted to 2025, checks both threshold modes against a direct calculation, an empty year-on-year flux, and sign-off rules.
+
+### 2026-12-21: Server-enforced sign-off for adjustments, schedules and journal exports (Claude Code, branch feature/server-approvals-journals, stacked on feature/server-approvals)
+
+- worker.cjs `reviewRecords` runs inside `reviewChanges` for `adjust16` (journal proposals) and `schedules27` (registers), keyed by uid. Rules: not-preparer, not-reviewer, no-identity, self-approval, created-approved, skipped-review, edited-on-approval, edited-after-approval, deleted-after-approval; retire is reviewer-only, reopen is preparer-only, `export25.by` must be the signed-in person.
+- Accepted decisions are audited with their own action names (see docs/worker-controls.md).
+- test-controls.cjs covers each rule for both record types. Demo mode is unchanged.
+
+### 2026-12-21: Server-enforced close-task sign-off (Claude Code, branch feature/server-approvals, stacked on feature/worker-audit-auth)
+
+- worker.cjs `reviewChanges(before, after, person)`: on a signed-in save, refuses not-reviewer, no-identity, self-approval, reassigned-on-approval, created-approved and edited-after-approval. It audits `approval refused` and `task approved`.
+- Access file: optional `person` per login (must match a workspace team member to approve).
+- dist/bridge.js: a 403 with a reason shows "Not saved. <reason>" instead of the generic "Save conflict".
+- test-controls.cjs covers each rule, plus a valid approval and an unrelated edit. Demo mode (no access file) is unchanged.
+
+### 2026-12-21: Worker sign-in hardening and append-only audit log (Claude Code, branch feature/worker-audit-auth)
+
+- Access file accepts `passwordHash` (scrypt, `node worker.cjs --hash-password` reads stdin). Plain-text passwords still load with a startup warning. Logins may not contain colons or spaces.
+- Lockout: 10 failed sign-ins per login in 15 minutes gives HTTP 429. Verified credentials are cached by header hash to avoid running scrypt on every request.
+- `audit` table in close.sqlite: append-only (UPDATE/DELETE triggers), SHA-256 hash chain, `--audit` and `--audit-verify` CLI. It logs failed sign-ins, refused writes, conflicts, saves (with state SHA-256) and D365 ledger reads.
+- test-controls.cjs. The existing test-v20 (plain-text passwords, store without audit) still passes unchanged.
+- Approvals are still browser-side. See next step 2.
+
+### 2026-12-21: D365 intercompany, bank and capitalisation checks (Claude Code, branch feature/d365-close-checks)
+
+- PRs 1–3 merged to main with Darcy's approval.
+- Adapter: `line.counterparty` from an IC dimension (segment or column), per-account setting or chart. Shown in the `Counterparty` grid column. Warns on self-counterparty.
+- UI: Import GL > D365 settings (segment order, IC dimension, IC accounts) stored in `db.d365opts`.
+- inter18: counterparty matched by company name or remembered D365 code. IC account settings accept comma-separated lists (one account per counterparty).
+- control30: monitors gain an optional "below amount" (for example a capitalisation threshold) and a "Debit lines only" condition.
+- Generator: IC settlements now quote the fee reference (ICMF-<prior month>), so they match. Fixtures regenerated, and the planted issues are unchanged.
+- test-d365-ui.cjs proves all three planted issues surface in the existing modules: IC £2,500 difference, bank £1,115.40 with exactly the 2 unposted statement lines, and 1 fixed-asset debit under £10,000.
 
 ### 2026-12-21: Check D365 TB panel (Claude Code, branch feature/d365-tb-tieout, stacked on feature/d365-gl-ui)
 

@@ -20,7 +20,7 @@
  GLResult = { ok, lines: GLLine[], errors: Issue[], warnings: Issue[], meta }
  GLLine = {
    entity, period ('YYYY-MM'), date ('YYYY-MM-DD'), journal, voucher, lineId,
-   mainAccount, ledgerAccount, dimensions: {Name: value},
+   mainAccount, ledgerAccount, dimensions: {Name: value}, counterparty (IC legal entity code or null),
    amount (signed integer pennies, debit positive), debit, credit (pennies >= 0),
    currency, description, postingType, documentNumber, source, row
  }
@@ -90,8 +90,8 @@ function erpPreviousPeriod(p){
  same preview, duplicate and control-total checks as any other GL file.
 */
 function erpToLedgerGrid(lines){
- const header=['Company','Date','Voucher','Account','Debit','Credit','Currency','Description','Line ID','Journal type','Department','Cost centre','Reference'];
+ const header=['Company','Date','Voucher','Account','Debit','Credit','Currency','Description','Line ID','Journal type','Department','Cost centre','Reference','Counterparty'];
  const p=v=>v?(v/100).toFixed(2):'';
- return [header,...lines.map(l=>[l.entity,l.date,l.voucher,l.mainAccount,p(l.debit),p(l.credit),l.currency,l.description,l.lineId,l.postingType,l.dimensions.Department||'',l.dimensions.CostCenter||'',l.documentNumber])]
+ return [header,...lines.map(l=>[l.entity,l.date,l.voucher,l.mainAccount,p(l.debit),p(l.credit),l.currency,l.description,l.lineId,l.postingType,l.dimensions.Department||'',l.dimensions.CostCenter||'',l.documentNumber,l.counterparty||''])]
 }
 if(typeof module!=='undefined'&&typeof __filename==='string'&&/erp-adapter\.js$/.test(__filename))module.exports={erpAdapters,registerErpAdapter,erpAdapter,erpMovements,erpTieOut,erpPreviousPeriod,erpToLedgerGrid};

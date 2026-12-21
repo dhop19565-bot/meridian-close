@@ -123,6 +123,16 @@ const gl=rows=>[HEAD,...rows].join('\n');
  const capped=await adapter.readGL(gl(many));
  assert.equal(capped.errors.length,200);assert(capped.meta.errorCount>=300);
 
+ // Intercompany counterparty: chart, account setting, dimension segment and column
+ assert.equal(g.lines.find(l=>l.mainAccount==='131010').counterparty,'FWUK');
+ assert.equal(g.lines.find(l=>l.mainAccount==='401100').counterparty,null);
+ const byAcc=await adapter.readGL(gl([ok,okCr.replace('220100','211010')]),{counterpartyByAccount:{'211010':'fwuk'}});
+ assert.equal(byAcc.lines[1].counterparty,'FWUK');
+ const seg=await adapter.readGL(gl([ok.replace('CC100','CC100-FWUK'),okCr]),{dimensions:['BusinessUnit','Department','CostCenter','Intercompany'],counterpartyDimension:'Intercompany',counterpartyByAccount:{'601100':'XXUK'}});
+ assert.equal(seg.lines[0].counterparty,'FWUK');assert.equal(seg.lines[0].dimensions.Intercompany,'FWUK');
+ const col=await adapter.readGL(HEAD+',Intercompany\n'+ok+',lkuk\n'+okCr+',',{counterpartyDimension:'Intercompany'});
+ assert.equal(col.lines[0].counterparty,'LKUK');assert(col.warnings.some(w=>w.code==='self-counterparty'&&w.row===2));
+ assert.equal(erpToLedgerGrid(g.lines)[0].at(-1),'Counterparty');
  // 7. TB: list-page export without entity/period columns, plus TB validation
  const page='Main account,Name,Opening balance,Debit,Credit,Closing balance\n110100,Bank,100.00,50.00,20.00,130.00\n320100,Retained,-100.00,20.00,50.00,-130.00';
  const tp=await adapter.readTB(page,{entity:'lkuk',period:'2026-11'});

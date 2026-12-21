@@ -1,0 +1,55 @@
+# Worker controls
+
+The local worker (`node worker.cjs`) is where access is enforced. The browser cannot be trusted: anyone can edit its storage or scripts.
+
+## Sign-in
+
+Set `MERIDIAN_ACCESS_FILE` to a private JSON array, kept outside the project:
+
+```json
+[{"login":"ella","role":"editor","workspace":"<workspace id>","passwordHash":"scrypt$16384$..."}]
+```
+
+- Create each hash with `node worker.cjs --hash-password`, then type the password (16+ characters) and press Ctrl-D. Reading it from stdin keeps it out of shell history.
+- Plain-text `password` entries still load, but the worker warns at startup. Replace them.
+- Logins may not contain colons or spaces. Roles are `editor` or `viewer`. Each login sees one workspace.
+- After 10 failed sign-ins for a login within 15 minutes, that login gets HTTP 429 until the window passes, even with the right password.
+- This is still HTTP Basic on loopback only. Never expose the port to a network.
+
+## Audit log
+
+Every worker database has an `audit` table:
+
+- **Append-only.** SQLite triggers refuse UPDATE and DELETE.
+- **Hash-chained.** Each entry's SHA-256 covers the previous entry's hash, so an edit made by bypassing the triggers is detected.
+- Recorded events: `sign-in failed` (with the attempted login, never the password), `write refused` (viewer), `save refused` (outside workspace), `save conflict`, `state saved` (login, workspace, new version, size and SHA-256 of the saved state) and `ledger read` (D365 period pulled).
+- `node worker.cjs --audit [n]` shows the latest entries. `node worker.cjs --audit-verify` checks the chain and exits non-zero if it is broken.
+
+## Close task sign-off (enforced by the worker)
+
+Link each login to a team member with `"person": "Maya Patel"` (it must match a name in the workspace's people). When the access file is in use, every save is compared with the stored workspace, and the whole save is refused (HTTP 403, with the reason shown in the app) if a close task:
+
+- becomes approved but the signed-in person is not its assigned reviewer (`not-reviewer`), or the login has no linked person (`no-identity`)
+- becomes approved with the same preparer and reviewer (`self-approval`)
+- has its preparer or reviewer changed in the same save as its approval (`reassigned-on-approval`)
+- is created already approved (`created-approved`)
+- was approved and its preparer, reviewer, company, account, balances or evidence change without being reopened first (`edited-after-approval`)
+
+Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.
+
+### Adjustments, schedules and journal export requests
+
+The same check covers Finance desk adjustment proposals (`adjust16`, approved in Approvals) and register schedules (`schedules27`: leases, contracts, bills and the other registers). Records are matched by `uid`. A save is refused when a record:
+
+- is submitted or resubmitted by someone other than its preparer (`not-preparer`), or with the same preparer and reviewer (`self-approval`)
+- is created already approved, returned or retired (`created-approved`)
+- is approved without first being submitted (`skipped-review`)
+- is approved or returned by someone other than its reviewer (`not-reviewer`, `no-identity`)
+- has its figures, accounts, company, period or assignment changed in the same save as the decision (`edited-on-approval`)
+- was approved and then changes without being reopened (`edited-after-approval`), or is deleted (`deleted-after-approval`)
+- has a stale approval retired by anyone but its reviewer, or is reopened by anyone but its preparer
+- gets a journal export request (`export25`) recorded against someone other than the signed-in person
+
+Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
+
+Not covered yet: the Prepayments review items inside close tasks (`t.pp.items`) and custom app records (`studio`) are still browser-side. Without an access file (local demo mode), nothing is enforced.
