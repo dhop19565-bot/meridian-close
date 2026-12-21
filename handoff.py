@@ -10,7 +10,7 @@ STATE = ROOT/'progress.json'
 VERSION = ROOT/'VERSION'
 DOCS = ['progress.json', 'HANDOFF.md']
 INCLUDE = ['VERSION', 'README.md', 'CLAUDE.md', 'AGENTS.md', 'HANDOVER.md', 'build.py', 'handoff.py',
-           'worker.cjs', 'notify.cjs', 'Start_Meridian.command', 'sample-expenses.csv', 'config.example.json']
+           'worker.cjs', 'notify.cjs', 'agents.cjs', 'Start_Meridian.command', 'sample-expenses.csv', 'config.example.json']
 
 def version():
     return int(VERSION.read_text().strip())

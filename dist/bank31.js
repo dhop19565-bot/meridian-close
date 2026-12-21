@@ -44,11 +44,11 @@ function matchPanel31(s){
  const d=recon31(s);
  const side=(k,title,idx,arr)=>`<h3>${title} · ${idx.length} open</h3>${idx.slice(0,500).map(i=>`<label class="ack9"><input id="pick31${k}${i}" type="checkbox"><span>${esc([arr[i].d,arr[i].j||arr[i].id,arr[i].text].join(' · '))} <b>${gbp(arr[i].v)}</b></span></label>`).join('')}${idx.length>500?'First 500 open lines shown. Match to reveal more.':''}`;
  show('Cash matching · '+entities[s.e],`<div class="wp9"><h2>${esc(s.a)} · ${gbp(d.delta)} difference</h2>${d.stale?`<p>The GL changed. Clear the old links and check the new extract.</p>${btn15('Reset links','X31Reset:'+s.id)}`:`<p>Unique matches require the same date and amount. For splits, select any number of lines on each side that total to the same signed amount.</p>
- ${task31(s)?`<div class="box"><h3>Bank reconciliation</h3><p>Uses the closing balance below as support and turns the ${d.b.length+d.g.length} unmatched lines into open items.</p>${input('closing31','Closing balance on the statement (£)',s.closing==null?'':amount(s.closing),'inputmode="decimal"')}${btn15('Update bank reconciliation','X31Feed:'+s.id,'check')}</div>`:`<p>No reconciliation task exists for this account, so matches cannot feed it.</p>`}
+ ${task31(s)?`<div class="box"><h3>Bank reconciliation</h3><p>Uses the closing balance below as support and turns the ${d.b.length+d.g.length} unmatched lines into open items.</p>${input('closing31','Closing balance on the statement (£)',s.closing==null?'':amount(s.closing),'inputmode="decimal"')}${agent50(db,task31(s).owner)?`<p>${esc(team[task31(s).owner])} prepares this reconciliation. Save the closing balance and it will do the rest.</p>${btn15('Save closing balance','X31Closing:'+s.id,'check')}`:btn15('Update bank reconciliation','X31Feed:'+s.id,'check')}</div>`:`<p>No reconciliation task exists for this account, so matches cannot feed it.</p>`}
  <div class="tools">${d.auto.length?btn15('Match '+d.auto.length+' unique pairs','X31Auto:'+s.id,'check'):''}${btn15('Link selection','X31Link:'+s.id,'check','primary')}${btn15('CSV','X31CSV:'+s.id,'download')}</div>
  ${side('b','Statement',d.b,s.bank)}${side('g','Ledger',d.g,d.gl)}
  ${d.b.length?input('offset31','Offset account for selected unrecorded bank items','')+btn15('Draft journal CSV','X31Draft:'+s.id,'download'):''}
- <h3>Matched groups · ${d.groups.length}</h3>${d.groups.map(g=>`<div class="pair log"><span>${esc(g.b.map(i=>s.bank[i].id).join(', '))} ↔ ${esc(g.g.map(i=>d.gl[i].j).join(', '))} · ${gbp(sum9(g.b.map(i=>s.bank[i].v)))}</span>${btn15('Undo','X31Undo:'+s.id+'|'+g.id)}</div>`).join('')}`}</div>`)
+ <h3>Matched groups · ${d.groups.length}</h3>${d.groups.map(g=>`<div class="pair log"><span>${esc(g.b.map(i=>s.bank[i].id).join(', '))} ↔ ${esc(g.g.map(i=>d.gl[i].j).join(', '))} · ${gbp(sum9(g.b.map(i=>s.bank[i].v)))}${g.how?`<small>${esc(g.how+(g.why?' · '+g.why:''))}</small>`:''}</span>${btn15('Undo','X31Undo:'+s.id+'|'+g.id)}</div>`).join('')}`}</div>`)
 }
 function csv31(s){
  const d=recon31(s);
@@ -103,15 +103,15 @@ function stale31(t){
 }
 let pending31;
 async function handle31(a,x=''){
- if(a==='New')return show('Bank statement',`<h2>Import ${esc(db.period)} movements</h2><p>CSV with id, date (YYYY-MM-DD), amount and description. Include the full month. Importing a replacement resets links for that account.</p>${pick4('entity31','Company',Object.fromEntries(scope16().map(e=>[e,entities[e]])),scope16()[0])}${input('account31','Bank account code','1000')}<input type="file" id="statement31" accept=".csv">${btn15('Preview','X31Preview','right','primary')}`);
+ if(a==='New')return show('Bank statement',`<h2>Import ${esc(db.period)} movements</h2><p>CSV with id, date (YYYY-MM-DD), amount and description. Include the full month. Importing a replacement resets links for that account.</p>${pick4('entity31','Company',Object.fromEntries(scope16().map(e=>[e,entities[e]])),scope16()[0])}${input('account31','Bank account code','1000')}${input('close31','Closing balance on the statement (£) · optional','','inputmode="decimal"')}<input type="file" id="statement31" accept=".csv">${btn15('Preview','X31Preview','right','primary')}`);
  if(a==='Preview'||a==='Demo'){
   const w=db,p=w.period,demo=a==='Demo'&&w.lab16,e=demo?scope16()[0]:+val('entity31'),code=demo?'1000':val('account31').trim();
   const file=$('#statement31')?.files?.[0];
   if(!demo&&(!file||file.size>4000000))throw Error('Choose a CSV below 4 MB.');
   const raw=demo?'id,date,amount,description\n'+rows16(w,e,p).filter(l=>l.a===code).flatMap((l,i)=>(i?[l.v]:[l.v-100000,100000]).map((v,j)=>[i+'-'+j,l.d,amount(v),l.text].join(','))).join('\n'):await file.text();
   if(w!==db||p!==db.period)throw Error('Reopen statement import.');
-  const t=parse31(raw,e,code);pending31={w,t};
-  return show('Confirm statement',`<h2>${esc(entities[e])} · ${esc(code)}</h2><p>${t.bank.length} rows · Net ${gbp(sum9(t.bank.map(l=>l.v)))} · Bank less GL ${gbp(recon31(t).delta)}</p>${btn15(statements31().some(s=>s.e===e&&s.a===code)?'Replace statement and links':'Import and review','X31Apply','check','primary')}`)
+  const t=parse31(raw,e,code),closing=demo?'':val('close31').trim();if(closing)t.closing=money10(closing);pending31={w,t};
+  return show('Confirm statement',`<h2>${esc(entities[e])} · ${esc(code)}</h2><p>${t.bank.length} rows · Net ${gbp(sum9(t.bank.map(l=>l.v)))} · Bank less GL ${gbp(recon31(t).delta)}${t.closing==null?'':' · Closing balance '+gbp(t.closing)}</p>${btn15(statements31().some(s=>s.e===e&&s.a===code)?'Replace statement and links':'Import and review','X31Apply','check','primary')}`)
  }
  if(a==='Apply'){
   const {w,t}=pending31;
@@ -129,6 +129,11 @@ async function handle31(a,x=''){
  else if(a==='Feed'){
   const raw=val('closing31').trim();if(!raw)throw Error('Enter the closing balance shown on the statement.');
   const r=feed31(s,money10(raw));finish('Bank reconciliation updated · '+r.added+' open items');return task(r.t.id)
+ }
+ else if(a==='Closing'){
+  if(task31(s)?.phase>=2)throw Error('Return the bank reconciliation before changing its closing balance.');
+  const raw=val('closing31').trim();if(!raw)throw Error('Enter the closing balance shown on the statement.');
+  s.closing=money10(raw)
  }
  else if(a==='Undo')s.groups=s.groups.filter(g=>g.id!==gid);
  else if(a==='Draft'){

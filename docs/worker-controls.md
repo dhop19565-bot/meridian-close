@@ -12,7 +12,7 @@ Set `MERIDIAN_ACCESS_FILE` to a private JSON array, kept outside the project:
 
 - Create each hash with `node worker.cjs --hash-password`, then type the password (16+ characters) and press Ctrl-D. Reading it from stdin keeps it out of shell history.
 - Plain-text `password` entries still load, but the worker warns at startup. Replace them.
-- Logins may not contain colons or spaces. Roles are `editor` or `viewer`. Each login sees one workspace.
+- Logins may not contain colons or spaces. Roles are `editor`, `viewer` or `agent` (see agents.md). Each login sees one workspace.
 - After 10 failed sign-ins for a login within 15 minutes, that login gets HTTP 429 until the window passes, even with the right password.
 - Signing in uses a page served by the worker. HTTP Basic is no longer accepted.
 - The session is a random value in an `HttpOnly`, `SameSite=Strict` cookie. The worker keeps only its hash, in memory, so restarting the worker signs everyone out.
