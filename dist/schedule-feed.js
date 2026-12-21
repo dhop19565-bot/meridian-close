@@ -36,7 +36,7 @@ function feedSchedule35(t,measure){
  const m=month();
  if(!Object.hasOwn(measures35,measure)||!t?.code)throw Error('Choose a reconciliation and a schedule balance.');
  if(t.owner!==db.actor||t.phase>=2)throw Error(t.phase>=2?'Reopen this reconciliation first.':'Switch to '+team[t.owner]+', who prepares this reconciliation.');
- if(t.pp||t.map9||t.link9||t.fed31)throw Error('This reconciliation already takes its support from another source.');
+ if(t.pp||t.map9||t.link9||t.fed31||t.fed41)throw Error('This reconciliation already takes its support from another source.');
  const other=m.tasks.find(x=>x.id!==t.id&&x.entity===t.entity&&x.feed35?.measure===measure);
  if(other)throw Error('That balance already supports account '+other.code+' for this company.');
  const d=position35(measure,t.entity,db.period),name=measures35[measure].name;
@@ -49,7 +49,7 @@ function feedSchedule35(t,measure){
 // Shown on the task to preparer and reviewer.
 function feedBox35(t,editable){
  if(!t.feed35){
-  if(!editable||t.pp||t.map9||t.link9||t.fed31)return '';
+  if(!editable||t.pp||t.map9||t.link9||t.fed31||t.fed41)return '';
   const kinds=new Set((db.schedules27||[]).filter(r=>r.e===t.entity&&r.status==='approved').map(r=>r.kind));
   const options=Object.entries(measures35).filter(([,m])=>kinds.has(m.kind)).map(([k,m])=>[k,m.name]);
   return options.length?`<details><summary>Take support from a schedule</summary>${pick4('measure35','Schedule balance',Object.fromEntries(options),options[0][0])}<p>Adds up every approved record for ${esc(entities[t.entity])} at the end of the month.</p>${b('Use schedule balance','feed35Use:'+t.id,'check')}</details>`:''

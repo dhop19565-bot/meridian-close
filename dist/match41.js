@@ -21,6 +21,61 @@ function recon41(w,s){
  const open=[0,1].map(k=>lines[k].filter(l=>!used[k].has(l.key))),sum=a=>sum9(a.map(l=>l.v));
  return {lines,at,groups,lost,open,total:lines.map(sum),left:open.map(sum),accepted:sum9(groups.map(g=>g.diff))}
 }
+// A set with one GL side can support that account's reconciliation: the other side's closing balance is the support, and every line
+// nobody matched, or difference somebody accepted, becomes an open item. Feeding again rebuilds the set's own items. Ones typed by hand stay.
+const ledgerSide41=s=>{const k=s.sides.findIndex(x=>x.kind==='gl');return k>=0&&s.sides[1-k].kind==='file'?k:-1};
+const task41=(s,w=db)=>w.months[s.p]?.tasks.find(t=>t.entity===s.e&&String(t.code)===s.sides[ledgerSide41(s)]?.account);
+const mark41=s=>s.e+'|'+norm16(s.name);
+function items41(s){
+ const g=ledgerSide41(s),r=recon41(db,s),sign=s.sides[g].flip?-1:1,p=s.p,say=l=>[l.ref,l.text].filter(Boolean).join(' · ');
+ const line=(l,k)=>({key:(l.from||p)+l.key.replace(/^\^+/,'')+k,date:l.d,v:sign*(k===g?l.v:-l.v),reason:(k===g?'In the ledger, not in '+s.sides[1-g].name:'In '+s.sides[1-g].name+', not in the ledger')+' · '+say(l)});
+ const agreed=r.groups.filter(x=>x.diff).map(x=>({key:'match '+x.id,date:lastDate(p),v:sign*(g?-x.diff:x.diff),reason:'Difference accepted in matching · '+(x.reason||x.why)+' · '+x.keys.flatMap((a,k)=>a.map(y=>r.at[k].get(y).ref)).filter(Boolean)[0]}));
+ return {r,items:[...r.open.flatMap((a,k)=>a.map(l=>line(l,k))),...agreed].sort((a,b)=>a.key<b.key?-1:1)}
+}
+const stamp41=s=>JSON.stringify([s.closing,items41(s).items.map(i=>[i.key,i.v])]);
+// What the closing balance should be if last month's was right: last month's plus this month's lines.
+function closing41(s){
+ if(s.closing!=null)return s.closing;
+ const g=ledgerSide41(s),was=sets41(db,previous10(s.p)).find(q=>mark41(q)===mark41(s));
+ return was?.closing==null?null:was.closing+(s.sides[g].flip?-1:1)*sum9(recon41(db,s).lines[1-g].filter(l=>!l.from).map(l=>l.v))
+}
+function feed41(s,closing){
+ const t=task41(s),m=db.months[s.p],g=ledgerSide41(s);
+ if(!t)throw Error('Add a reconciliation for '+entities[s.e]+' account '+s.sides[g]?.account+' first.');
+ if(t.owner!==db.actor||t.phase>=2)throw Error(t.phase>=2?'Reopen the reconciliation first.':'Switch to '+team[t.owner]+', who prepares this reconciliation.');
+ if(t.pp||t.map9||t.link9||t.fed31||t.feed35||t.fed41&&t.fed41.name!==mark41(s))throw Error('This reconciliation already takes its support from another source.');
+ const {r,items}=items41(s),mine=mark41(s);
+ if(r.lost.length)throw Error('Clear the matches that no longer apply first.');
+ if(!r.lines[1-g].some(l=>!l.from))throw Error('Add this month’s file first.');
+ if(items.length>200)throw Error('Match more lines first. Up to 200 can carry over as open items.');
+ const now=new Map(items.map(i=>[i.key,i])),kept=[];let cleared=0;
+ for(const x of structuredClone(t.items26||[])){
+  if(x.from41!==mine){kept.push(x);continue}
+  const still=now.get(x.key41);
+  if(x.closed&&!x.closed41){kept.push(x);continue}
+  if(still){now.delete(x.key41);kept.push({date:still.date,v:still.v,reason:still.reason,by:x.by,from41:mine,key41:x.key41,p41:x.p41});continue}
+  if(x.p41===s.p)continue;
+  // Accepted differences from earlier months stay open until someone clears them, because the ledger still holds them.
+  if(x.key41.startsWith('match ')){kept.push(x);continue}
+  cleared++;kept.push({...x,closed:x.closed||new Date().toISOString(),resolution:'Matched in '+s.name,closed41:s.p})
+ }
+ const added=[...now.values()].map(i=>({date:i.date,v:i.v,reason:i.reason,by:db.actor,from41:mine,key41:i.key,p41:s.p}));
+ s.closing=closing;t.items26=[...kept,...added];t.fed41={set:s.id,name:mine,stamp:stamp41(s),at:new Date().toISOString()};
+ note(m,t,db.actor,'Matching · '+s.name+' · '+added.length+' new open item'+(added.length===1?'':'s')+' · '+cleared+' brought forward cleared');
+ saveEvidence(m,t,db.actor,t.gl,closing,s.sides[1-g].name+' '+s.p+' · '+s.sides[1-g].file+' · closing '+gbp(closing));
+ return {t,added:added.length,cleared}
+}
+// Empty while the reconciliation still reflects the set, otherwise the reason it does not.
+function stale41(t){
+ if(!t.fed41)return '';
+ const s=sets41().find(s=>s.id===t.fed41.set);
+ return !s?'The matching set behind this reconciliation was deleted.':ledgerSide41(s)<0||task41(s)!==t||stamp41(s)!==t.fed41.stamp||t.source!==s.closing?'Matching or the support changed after this reconciliation was updated.':''
+}
+function feedBox41(s){
+ const g=ledgerSide41(s);if(g<0)return '';
+ const t=task41(s),c=closing41(s);
+ return t?`<div class="box"><h3>Reconciliation of ${esc(s.sides[g].account)}</h3><p>Uses the closing balance below as support, and lists every unmatched line as an open item.</p>${input('closing41','Closing balance in '+s.sides[1-g].name+' (£), credits negative',c==null?'':amount(c),'inputmode="decimal"')}${btn15('Update reconciliation','X41Feed:'+s.id,'check')}</div>`:`<p>There is no reconciliation for account ${esc(s.sides[g].account)}, so matches cannot feed it.</p>`
+}
 const words41=s=>[...new Set(norm16(s).split(/[^a-z0-9/-]+/).filter(x=>x.length>=4&&/\d/.test(x)))];
 // Suggests groups from the open lines, strictest rule first. Nothing is matched when more than one answer fits.
 function suggest41(open,rule){
@@ -131,6 +186,7 @@ function open41(s){
  ${r.lost.length?`<p class="warn">${r.lost.length} match${r.lost.length>1?'es no longer apply':' no longer applies'} because a line changed. ${r.lost.length>1?'Their':'Its'} other lines are open again.</p>${btn15('Clear them','X41Clear:'+s.id,'check')}`:''}
  ${s.sides.some(x=>x.kind==='file'&&!x.rows.length)?'<p class="warn">Add this month’s file with Change sources.</p>':''}
  <div class="tools">${tips.length?btn15('Accept '+tips.length+' suggested match'+(tips.length>1?'es':''),'X41Auto:'+s.id,'check','primary'):''}${btn15('Change sources','X41Edit:'+s.id,'upload')}${btn15('Export','X41CSV:'+s.id,'download')}</div>
+ ${feedBox41(s)}
  ${tips.length?'<ul>'+[...by].map(([why,a])=>`<li>${a.length} · ${esc(why)}</li>`).join('')+'</ul>':''}
  ${side(0)}${side(1)}
  ${r.open[0].length||r.open[1].length?input('reason41','Reason, if the selected lines do not agree','')+btn15('Match selected lines','X41Link:'+s.id,'check'):''}
@@ -156,10 +212,18 @@ function handle41(a,x=''){
   for(const q of due)(db.match41??=[]).push({id:id4(),e:q.e,p:db.period,name:q.name,by:db.actor,groups:[],rule:{...q.rule},sides:q.sides.map(({rows,file,...k})=>k.kind==='file'?{...k,file:'',rows:[]}:k)});
   return finish(due.length+' matching set'+(due.length>1?'s':'')+' started')
  }
+ if(a==='Unlink'){
+  const t=findTask(month(),+x);if(!t?.fed41||t.owner!==db.actor||t.phase>=2)throw Error('Open as the assigned preparer before review.');
+  delete t.fed41;note(month(),t,db.actor,'Matching support unlinked');finish('Unlinked. The support and open items stay as they are.');return task(t.id)
+ }
  const [id,gid]=x.split('|'),s=shown41().find(s=>s.id===id);if(!s)throw Error('Open the matching set again.');
  if(a==='Open')return open41(s);
  if(a==='Edit')return form41(s);
  if(a==='CSV')return csv10('Matching-'+s.name.replace(/[^\w-]+/g,'-')+'-'+s.p,csv41(s));
+ if(a==='Feed'){
+  const raw=val('closing41').trim();if(!raw)throw Error('Enter the closing balance.');
+  const f=feed41(s,money10(raw));finish('Reconciliation updated · '+openItems(f.t).length+' open items');return task(f.t.id)
+ }
  if(a==='Delete'&&!gid)return show('Delete matching set',`<h2>${esc(s.name)}</h2><p>This removes its files and ${s.groups.length} match${s.groups.length===1?'':'es'} for ${fmt(s.p,true)}. The ledger is not affected.</p>${btn15('Delete it','X41Delete:'+s.id+'|yes','x','primary')}`);
  if(a==='Delete'){db.match41=db.match41.filter(k=>k!==s);return finish('Matching set deleted')}
  if(a==='Auto')s.groups.push(...suggest41(recon41(db,s).open,s.rule).map(g=>({...g,id:id4(),reason:'',by:db.actor,at:new Date().toISOString()})));

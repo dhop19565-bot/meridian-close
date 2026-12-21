@@ -44,6 +44,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Matching feeds the reconciliation (Claude Code, branch feature/matching-to-rec)
+
+- A matching set with a GL account on one side and a file on the other can support that account's reconciliation (`t.fed41`, `feed41` in dist/match41.js). The file side's closing balance is the support. Unmatched lines and accepted differences become open items.
+- Feeding again rebuilds only the set's own items (`from41`, `key41`). Items carried from earlier months clear when their line is matched. Accepted differences stay until someone clears them.
+- If matches change afterwards, submission and approval stop until it is updated, like the bank and schedule feeds. A set with two GL accounts cannot feed one.
+- Tests: test-matching-rec.cjs, and a signed-in run in Chromium.
+
 ### 2026-12-21: Second reviewer on journals and adjustments (Claude Code, branch feature/second-reviewer-journals)
 
 - Journals and suggested adjustments take an optional second reviewer, using the same `reviewer2` and `first44` fields as close tasks. A return, edit or reopen clears the first review.
