@@ -74,6 +74,17 @@ The source lives in git. Clone the repository, then read AGENTS.md (instructions
 
 Import the statement under Finance desk → Cash matching, match the lines, enter the statement's closing balance and choose **Update bank reconciliation**. Unmatched lines become open items on the reconciliation. It can be signed off when they explain the whole difference. Open items carry into the next month and clear when a single matching line appears.
 
+## Journals
+
+Finance desk → Journals is for journals you write yourself. Suggested accruals and deferrals stay under Adjustments.
+
+1. Choose **New journal** and paste account, debit, credit and description from Excel. It must balance and needs a reason and a separate reviewer.
+2. The reviewer approves it or returns it with a reason. Accounts missing from the imported ledger and likely duplicates are pointed out.
+3. **Export** downloads approved journals once, with any reversal dated the first of next month. A further copy needs a reason. An exported journal cannot be reopened; correct it with a new one.
+4. Upload the file to your ERP with the Adjustment ID in its own column or the line description. After the next GL import the journal shows as Posted, Mismatch or Possible duplicate.
+
+Journals marked monthly can be drafted again the next month. Check the amounts, because nothing is submitted automatically. The export is a review format, not a D365 upload template.
+
 ## Accounts without a reconciliation
 
 **Import trial balance** and **GL analysis → Check D365 TB** list accounts with a balance that nobody reconciles. Accounts starting with 1, 2 or 3 are treated as balance sheet; change this on the list to suit your chart of accounts. Untick what you don't need, choose a preparer and reviewer, and create the rest. Each starts with its ledger balance and no support, and carries into later months. The D365 check offers this only for the open month and only when the trial balance adds up. Add the new reconciliations to the entity sign-off task's dependencies if sign-off should wait for them.

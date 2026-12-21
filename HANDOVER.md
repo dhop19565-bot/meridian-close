@@ -24,7 +24,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/sign-in-page` (PR 18), then `feature/signed-in-profile` (stacked on it). Then deepen the journal workflow.
+1. Review and merge `feature/signed-in-profile` (PR 19), then `feature/manual-journals` (stacked on it). Next for journals: an export in the D365 general journal upload layout, and supporting files on a journal.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -42,6 +42,15 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Journals people write (Claude Code, branch feature/manual-journals, stacked on feature/signed-in-profile)
+
+- PR 18 merged to main with Darcy's approval.
+- New dist/journals36.js (Finance desk > Journals): paste or type balanced lines, submit, approve or return, export once, confirm in the imported GL by Adjustment ID. Optional reversal on the first of next month and monthly redrafting.
+- D365 GL exports have no Adjustment ID column, so the match also looks for the ID in the line description.
+- worker.cjs `recordSpecs` has a `journals36` entry. Specs can now supply `check(r, was)` for rules of their own (balance, exported is final).
+- The close pack counts unfinished journals and includes them. The export is still a review format, not a D365 upload template.
+- test-journals.cjs and test-controls.cjs cover it. Also run in Chromium.
 
 ### 2026-12-21: The app acts as the signed-in person (Claude Code, branch feature/signed-in-profile, stacked on feature/sign-in-page)
 

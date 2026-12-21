@@ -14,6 +14,7 @@ function status24(){
  ['Transaction monitor hits',alerts30().length,'deskGo:X30'],
  ['Unconfirmed postings and reversals',posting25().filter(x=>!x.exact).length,'deskGo:X25'],
  ...Object.keys(schemas27).map((kind,i)=>[schemas27[kind].name+' pending review',registerRows27(kind).filter(r=>r.status!=='approved').length,'deskGo:'+routes35[kind]]),
+ ['Journals to finish or confirm in the GL',open36(),'deskGo:X36'],
  ['Unapproved tasks',open.length,'nav:0'],
  ['Unresolved automated journal reviews',(db.studio?.runs||[]).filter(r=>r.period===p&&r.waiting&&scope.includes(r.entity)).length,'h7Journals'],
  ['Missing company extracts',scope.filter(e=>!rows16(db,e,p).length).length,'nav:13'],
@@ -70,6 +71,7 @@ async function pack24(include){
  const ids=new Set(s.tasks.map(t=>t.id));
  files['02-Task-history.csv']=csv24([['Task ID','UTC','User','Event'],...month().history.filter(h=>ids.has(h.id)).map(h=>[h.id,h.at,team[h.who]||h.who,h.msg])]);
  files['03-Adjustments.csv']=csv24([['Company','Type','Supplier','Estimate','Status','Owner','Reviewer','Basis','Decision'],...(db.adjust16||[]).filter(r=>scope.includes(r.e)&&r.p===p).map(r=>[entities[r.e],r.kind,r.vendor,amount(r.value),r.status==='excluded'?'Excluded':state17(r),team[r.owner],team[r.reviewer],r.note,r.decision])]);
+ if(list36().length)files['04-Journals.csv']=csv24([['Status',...head17],...list36().flatMap(r=>export36([r]).map(l=>[state36(r),...l]))]);
  if(s.entries.length)files['04-Approved-journals.csv']=csv24([head17,...s.entries]);
  if(s.ledger.rows.length)files['05-Ledger.xlsx']=report12(s.ledger);
  if(data.ready)files['06-Management.xlsx']=excel19(data);

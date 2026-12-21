@@ -58,6 +58,10 @@ The same check covers Finance desk adjustment proposals (`adjust16`, approved in
 
 Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
 
+### Journals
+
+Journals people write (`journals36`) follow the same review rules as adjustments. In addition, a journal that does not balance cannot be submitted or approved (`unbalanced`), and an exported journal cannot be reopened, changed or marked as not exported (`exported`). Decisions are audited as `journal approved`, `journal returned` and `journal reopened`.
+
 ### Submitting close tasks
 
 - Only the preparer can submit a task (`not-preparer`, `no-identity`), and only a submitted task can be approved (`skipped-review`). The app's automatic submission still works: the task is set to auto, is not on hold, has evidence and its balances agree.

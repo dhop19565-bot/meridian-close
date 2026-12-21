@@ -291,6 +291,12 @@ function reviewNotes(before,after,people,me,approvals,violations){
 const recordSpecs=[
  {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','value','owner','reviewer']},
  {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']},
+ // Journals must balance to be reviewed, and an exported one may already be in the ERP, so it is corrected with a new journal.
+ {list:'journals36',noun:'Journal',label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','owner','reviewer'],check(r,was){
+  if(was?.export25&&(r.status!=='approved'||JSON.stringify(r.export25)!==JSON.stringify(was.export25)))return ['exported','it has been exported. Correct it with a new journal.'];
+  const v=Array.isArray(r.lines)?r.lines.map(l=>l?.v):[];
+  if(['submitted','approved'].includes(r.status)&&(v.length<2||!v.every(Number.isSafeInteger)||v.reduce((n,x)=>n+x,0)!==0))return ['unbalanced','debits and credits do not agree.']
+ }},
  // Custom app records live on their page and use id. The page is part of the key, so a record cannot move between apps.
  {list:'appRecords',noun:'App record',label:r=>r.label,content:['page','period','entity','values','files','review','owner','reviewer'],
   rows:w=>(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>(pg.rows||[]).map(r=>({...r,page:pg.id,uid:pg.id+'/'+r.id,label:pg.name+' · '+(r.values?.[pg.columns?.[0]?.key]||r.id)})))}
@@ -305,6 +311,7 @@ function reviewRecords(spec,before,after,people,me,approvals,violations){
   if(!r?.uid)continue;
   if(seen.has(r.uid)){bad(r,'duplicate-id','this record appears twice.');continue}
   const was=old.get(r.uid),st=r.status,ws=was?.status;seen.add(r.uid);
+  const fault=spec.check?.(r,was);if(fault){bad(r,...fault);continue}
   if(!was){
    if(['approved','returned','retired'].includes(st))bad(r,'created-approved','a record cannot be created already decided.');
    else if(st==='submitted'&&ident(r,r.owner,'submit as the preparer')&&r.owner===r.reviewer)bad(r,'self-approval','preparer and reviewer are the same person.');
