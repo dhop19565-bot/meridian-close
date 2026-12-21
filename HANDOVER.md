@@ -24,7 +24,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Reconciliation ledger balances from the imported GL (branch `feature/rec-gl-sync`).
+1. Review and merge `feature/rec-gl-sync` (reconciliation ledger balances from the imported GL).
 2. Enforce variance sign-off in the worker: `gl10.notes[*][0].review` (reviewer is not the author, reviewer is the signed-in person, reviewed notes cannot change). It is browser-side today.
 3. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`).
 4. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
@@ -39,6 +39,14 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Reconciliation balances from the imported GL (Claude Code, branch feature/rec-gl-sync)
+
+- PRs 4, 6, 7, 8 and 9 merged to main with Darcy's approval. PR 5 stays parked.
+- GL analysis > Trial balance: "Update N ledger balances" sets each matched reconciliation's ledger balance to opening plus imported movement, after a preview. Signed or submitted work reopens through `saveEvidence`. Opening conflicts, missing openings and accounts without GL lines are skipped.
+- Balances filled this way carry `task.glSync12` and show as "From GL", not "Agreed", because the GL cannot prove itself. A trial balance import, a changed balance or a roll-forward clears the marker.
+- Fix: `tie12` read its opening from `d.prev`, which became last year when the year-on-year flux setting (PR 9) was on. It now always uses the month before.
+- test-rec-sync.cjs covers all of this.
 
 ### 2026-12-21: Flux review on the variance screen (Claude Code, branch feature/flux-review)
 
