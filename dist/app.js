@@ -315,6 +315,7 @@ document.addEventListener('change',e=>{
  if(id==='glRule'||id==='glUser'){ui11[id==='glRule'?'rule':'user']=v;return refresh11()}
  if(id==='invoice16')return handle16('deskFile').catch(error);
  if(id==='glUpload')return file10(e.target.files[0]);
+ if(/^match41[01]$/.test(id))return file41(+id.at(-1),e.target.files[0]);
  if(id==='file40')return file40(e.target.files[0]);
  if(id==='glTBFile')return tbFile36(e.target.files[0]).catch(error);
  if(id==='glFielde'){$('#glCodes').innerHTML=companyMap10(input10,+v);return}

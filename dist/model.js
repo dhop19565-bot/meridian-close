@@ -94,7 +94,7 @@ const locked=(w,p)=>!!w.months[p]?.lock38;
 // Everything that belongs to one month. Two seals differ if anything in it changed. The lock itself is left out.
 function monthSeal(w,p){
  const {lock38,lockLog38,...m}=w.months[p],of=(list,k='p')=>(list||[]).filter(r=>r[k]===p),pick=(o,test)=>Object.entries(o||{}).filter(([k])=>test(k)).sort(([a],[b])=>a<b?-1:1);
- return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
+ return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.match41),of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
   pick(w.gl10?.data,k=>k.endsWith('/'+p)),pick(w.gl10?.notes,k=>k.startsWith('["'+p+'"'))])
 }
 function lockProblems(w,p){
