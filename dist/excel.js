@@ -135,7 +135,8 @@ async function previewCell(){
 async function applyCell(){
  const v=excelChoice?.preview;
  if(!v||val('xlRef')!==v.addr||+val('xlSheet')!==v.i||$('#xlFile').files[0]!==excelChoice.file)throw Error('Preview the selected cell first.');
- const token=excelChoice;
+ const token=excelChoice,row=findTask(month(),selected);
+ if(row&&(row.owner!==db.actor||row.phase>=2))throw Error('Reopen this task as its preparer before adding a file.');
  const stored=await archiveFile(token.file);
  if(token!==excelChoice||token.preview!==v||!panel.open||!$('#xlFile')||val('xlRef')!==v.addr||+val('xlSheet')!==v.i)return;
  const proof=excelChoice.file.name+' · '+v.sheet+'!'+v.ref+(v.formula?' · saved formula result':'');

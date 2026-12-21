@@ -108,9 +108,9 @@ function database(dir){
  sql.exec(`CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,workspace TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,sha256 TEXT NOT NULL,at TEXT NOT NULL,login TEXT,data BLOB NOT NULL);
  CREATE TRIGGER IF NOT EXISTS files_no_update BEFORE UPDATE ON files BEGIN SELECT RAISE(ABORT,'files cannot change'); END;
  CREATE TRIGGER IF NOT EXISTS files_no_delete BEFORE DELETE ON files BEGIN SELECT RAISE(ABORT,'files cannot change'); END;`);
- const addFile=sql.prepare('INSERT OR IGNORE INTO files VALUES(?,?,?,?,?,?,?,?)'),oneFile=sql.prepare('SELECT * FROM files WHERE id=?');
+ const addFile=sql.prepare('INSERT OR IGNORE INTO files VALUES(?,?,?,?,?,?,?,?)'),oneFile=sql.prepare('SELECT * FROM files WHERE id=?'),infoFile=sql.prepare('SELECT workspace,sha256 FROM files WHERE id=?');
  const putFile=f=>addFile.run(f.id,f.workspace,f.name,f.size,f.sha256,f.at,f.login??null,f.data).changes===1;
- const getFile=id=>oneFile.get(id)||null;
+ const getFile=id=>oneFile.get(id)||null,fileInfo=id=>infoFile.get(id)||null;
  const history=()=>sql.prepare('SELECT version,saved FROM recovery ORDER BY version DESC').all();
  const recover=(version,dest)=>{
   const row=sql.prepare('SELECT data FROM recovery WHERE version=?').get(version);
@@ -141,14 +141,15 @@ function database(dir){
   }
   return {ok:true,count}
  };
- return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,putFile,getFile,audit,auditRows,auditVerify,close:()=>sql.close()}
+ return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,putFile,getFile,fileInfo,audit,auditRows,auditVerify,close:()=>sql.close()}
 }
 /*
  Server-side sign-off rules for close tasks (month tasks: owner = preparer, reviewer, phase 3 = approved).
  Compares the stored workspace with the one being saved and returns accepted approvals and violations.
  person: the team member the signed-in login is bound to (access file "person"), or null.
+ fileInfo: looks up a stored supporting file's workspace and SHA-256 by ID.
 */
-function reviewChanges(before,after,person){
+function reviewChanges(before,after,person,fileInfo=()=>null){
  const approvals=[],violations=[];
  // Identity comes from the stored team list. Owners and reviewers are positions in it, so a save that edits it could change who they are.
  const people=before?.people||[],me=people.indexOf(person);
@@ -171,11 +172,23 @@ function reviewChanges(before,after,person){
    else if(was?.phase===3&&t.phase===3)violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
    else if(was?.phase===2&&t.phase===2)violations.push({...who,rule:'edited-in-review',message:label+': return the task before changing its open items.'})
   }
+  // Files are the preparer's too. Changing them needs the task reopened, unless a new workbook that agrees is submitted again automatically.
+  // Anyone's import may clear activeFile, because a new balance makes the linked workbook out of date.
+  const files=x=>JSON.stringify(x?.files||[]),active=x=>x?.activeFile||null;
+  if((files(was)!==files(t)||active(t)&&active(t)!==active(was))&&(was||t.phase>=2||p in (before?.months||{}))){
+   if(t.owner!==me)violations.push({...who,rule:me<0?'no-identity':'not-preparer',message:label+': only '+(people[t.owner]||'the assigned preparer')+' can change its files.'});
+   else if(was?.phase===2&&t.phase===2&&!auto)violations.push({...who,rule:'edited-in-review',message:label+': return the task before changing its files.'})
+  }
+  // The reviewer must be able to open the workbook the balance came from.
+  if(t.phase===3&&was&&was.phase!==3&&active(t)){
+   const f=(t.files||[]).find(f=>f.id===t.activeFile);
+   if(!f||!storedFile(after,f,fileInfo))violations.push({...who,rule:'file-missing',message:label+': '+(f?.name||'the linked workbook')+' is not stored on the server, so it cannot be reviewed. Return the task and attach it again.'})
+  }
   if(t.code&&t.phase>=2&&was?.phase!==t.phase&&core.unexplained(t)!==0)violations.push({...who,rule:'unexplained-difference',message:label+': the balances differ and open items do not explain all of it.'});
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
   if(was.phase===3){
-   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof','link9'])||JSON.stringify(was.pp?.items??null)!==JSON.stringify(t.pp?.items??null))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
+   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof','link9'])||files(was)!==files(t)||active(was)!==active(t)||JSON.stringify(was.pp?.items??null)!==JSON.stringify(t.pp?.items??null))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
    continue
   }
   if(t.owner===t.reviewer)violations.push({...who,rule:'self-approval',message:label+': preparer and reviewer are the same person.'});
@@ -187,11 +200,30 @@ function reviewChanges(before,after,person){
  }
  const kept=new Set(Object.entries(after.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>p+'/'+t.id)));
  for(const [k,t] of old)if(t.phase===3&&!kept.has(k))violations.push({period:k.split('/')[0],task:t.id,name:t.name,rule:'deleted-after-approval',message:k.split('/')[0]+' · '+(t.name||'task '+t.id)+': approved tasks cannot be deleted. Reopen first.'});
+ reviewFiles(before,after,fileInfo,violations);
  reviewNotes(before,after,people,me,approvals,violations);
  reviewPrepayments(before,after,people,me,approvals,violations);
  reviewRuns(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// Every supporting file a workspace refers to: close tasks, prepayment lines, adjustments, journals and custom app records.
+function fileRefs(w){
+ const tasks=Object.values(w?.months||{}).flatMap(m=>m.tasks||[]),rows=(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>pg.rows||[]);
+ return [...tasks,...(w?.journals36||[]),...rows].flatMap(r=>r.files||[]).concat([...tasks.flatMap(t=>t.pp?.items||[]),...(w?.adjust16||[])].map(r=>r.file)).filter(Boolean)
+}
+function storedFile(w,f,fileInfo){
+ const s=fileInfo(f.id);
+ return !!s&&s.workspace===w.studio?.id&&s.sha256===f.sha256
+}
+// A newly attached file must be one the server holds, with the same fingerprint. References saved before files were stored here are left alone.
+function reviewFiles(before,after,fileInfo,violations){
+ const key=f=>JSON.stringify([f.id,f.sha256??null,f.name]),known=new Set(fileRefs(before).map(key));
+ for(const f of fileRefs(after)){
+  if(known.has(key(f)))continue;
+  known.add(key(f));
+  if(!storedFile(after,f,fileInfo))violations.push({record:'file',uid:f.id??null,name:f.name??null,rule:'file-missing',message:(f.name||'A supporting file')+' is not stored on the server. Attach it again.'})
+ }
 }
 // True when a task's support is exactly what its prepayment schedule or unchanged app link calculates.
 function derived(w,was,t,p){
@@ -617,7 +649,7 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
      const full=core.decodeBook(store.read().data);
      const idx=full.spaces.findIndex(w=>w.studio?.id===access.workspace);
      if(idx<0)return send(403);
-     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person);
+     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person,store.fileInfo);
      if(review.violations.length){
       for(const v of review.violations.slice(0,20))log('approval refused',{login:access.login,workspace:access.workspace,...v});
       return send(403,{reason:review.violations.slice(0,5).map(v=>v.message).join(' ')})
