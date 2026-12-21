@@ -112,22 +112,37 @@ async function vault(id,data){
   tx.onerror=tx.onabort=()=>no(tx.error||Error('Storage unavailable'))
  })
 }
+// With the worker, files are stored on the server so a reviewer on another computer can open them. Otherwise they stay in this browser.
 async function archiveFile(file){
  const id=crypto.randomUUID(),bytes=await file.arrayBuffer();
+ if(service4){
+  const res=await fetch('/files/'+id,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Meridian':service4.session,'X-Workspace':db.studio?.id||'','X-File-Name':encodeURIComponent(file.name.slice(0,200))},body:bytes}).catch(()=>null);
+  if(res?.status===401)ended4();
+  if(!res?.ok)throw Error(res?.status===401?'Your session ended. Sign in again, then attach the file.':res?.status===413?'Use a file up to 25 MB.':res?.status===403?'Your login cannot attach files.':'The file could not be stored on the server. No balance was changed.');
+  return {id,name:file.name,size:file.size,period:db.period,at:new Date().toISOString(),by:db.actor,sha256:(await res.json()).sha256}
+ }
  try{await vault(id,bytes)}catch{throw Error('The browser could not save the supporting file. Allow local storage and check free space. No balance was changed.')}
  return {id,name:file.name,size:file.size,period:db.period,at:new Date().toISOString(),by:db.actor}
 }
 function decodeData(text){return Uint8Array.from(atob(text),c=>c.charCodeAt(0))}
 async function original(file){
  if(initial?.attachments?.[file.id])return decodeData(initial.attachments[file.id]).buffer;
+ if(service4){
+  const res=await fetch('/files/'+file.id,{cache:'no-store',headers:{'X-Meridian':service4.session}});
+  if(res.ok)return res.arrayBuffer();
+  if(res.status===401){ended4();throw Error('Your session ended. Sign in again, then open the file.')}
+  if(res.status===500)throw Error('The stored file no longer matches its original fingerprint. Do not rely on it.')
+ }
+ // Files attached before the server stored them exist only in the browser that attached them.
  const bytes=await vault(file.id);
- if(!bytes)throw Error('Original unavailable in this browser. Open the saved snapshot that contains it.');
+ if(!bytes)throw Error(service4?'This file was attached before files were stored on the server. Ask '+(team[file.by]||'the preparer')+' to attach it again.':'Original unavailable in this browser. Open the saved snapshot that contains it.');
  return bytes
 }
 async function snapshotFiles(space){
  const out={};
  const tasks=Object.values(space.months).flatMap(m=>m.tasks);
  for(const r of space.adjust16||[])if(r.file)tasks.push({files:[r.file]});
+ for(const r of space.journals36||[])tasks.push(r);
  for(const pg of space.studio?.pages||[])if(pg.app8)tasks.push(...pg.rows);
  for(const t of tasks){
   for(const f of [...t.files||[],...(t.pp?.items||[]).map(r=>r.file).filter(Boolean)]){

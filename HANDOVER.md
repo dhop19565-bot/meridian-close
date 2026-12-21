@@ -24,7 +24,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/d365-journal-export`. Next for journals: supporting files on a journal, and the same D365 file for suggested accruals and deferrals.
+1. Review and merge `feature/d365-journal-export` (PR 21), then `feature/server-files` (stacked on it). Next: check the files on a close task as part of its approval, then the D365 file for suggested accruals and deferrals.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -42,6 +42,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Supporting files on the server, and on journals (Claude Code, branch feature/server-files, stacked on feature/d365-journal-export)
+
+- Found while adding files to journals: every attachment lived only in the uploader's browser (IndexedDB), so a reviewer elsewhere could not open the evidence.
+- worker.cjs: `files` table (append-only) with `POST` and `GET /files/<uuid>`. dist/register.js `archiveFile` and `original` use it whenever the worker is running. The standalone HTML still uses the browser.
+- Journals take up to 10 files. They are part of the content that cannot change after approval, as is the invoice on an adjustment.
+- test-files.cjs runs over real HTTP. Also run in Chromium with two separate signed-in people.
 
 ### 2026-12-21: D365 file for journals (Claude Code, branch feature/d365-journal-export)
 

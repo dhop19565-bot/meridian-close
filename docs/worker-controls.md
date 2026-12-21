@@ -58,6 +58,17 @@ The same check covers Finance desk adjustment proposals (`adjust16`, approved in
 
 Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
 
+### Supporting files
+
+Files attached in the app are stored in the worker's database, up to 25 MB each, so everyone with access to the workspace can open them.
+
+- A stored file cannot be changed or deleted. A new version is a new file.
+- Its SHA-256 goes in the audit log (`file stored`) and is checked each time the file is opened. A mismatch is refused and logged (`file damaged`).
+- Viewers can open files but not attach them. Other workspaces cannot open them.
+- `--recover` copies the files with the workspace.
+- Files attached before this change are only in the browser that attached them. Attach them again.
+- Replacing the files on a close task is not yet checked against its approval. Files on journals and adjustments are.
+
 ### Journals
 
 Journals people write (`journals36`) follow the same review rules as adjustments. In addition, a journal that does not balance cannot be submitted or approved (`unbalanced`), and an exported journal cannot be reopened, changed or marked as not exported (`exported`). Decisions are audited as `journal approved`, `journal returned` and `journal reopened`.

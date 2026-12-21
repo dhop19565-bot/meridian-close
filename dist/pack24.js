@@ -87,6 +87,7 @@ async function pack24(include){
   if(t.pp)for(const f of t.files||[])if(!f.carried)upload(f,'Task-'+t.id+'-support')
  }
  for(const r of adjust)upload(r.file,'Journal-'+r.uid);
+ for(const r of list36())for(const f of r.files||[])upload(f,'Journal-'+ref36(r));
  const sizes=pending.reduce((s,r)=>s+r.f.size,0);
  if(sizes>60e6||pending.length>500)throw Error('Use a smaller company scope or omit original files.');
  for(const item of pending){
