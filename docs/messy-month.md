@@ -18,7 +18,7 @@ The files mix ISO and UK dates, plain, comma-separated and bracketed amounts, up
 | Annual bills to defer, right amount | 12 | 12 | 12 |
 | Unusual movements | 6 | 6 | 6 |
 | Intercompany mismatches | 6 | 6 | 6 |
-| Bank lines matched | 2,929 | about 93% | 98.8% |
+| Bank lines matched | 2,929 | 94% | 98.8% |
 | Bank amount slips, unposted bank items | 30 | 30 | 30 |
 | Supplier ledger differences | 15 | 15 | 15 |
 
