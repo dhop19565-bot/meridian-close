@@ -24,12 +24,12 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/bank-rec-feed` (PR 15), then `feature/schedule-rec-feed` (stacked on it).
+1. Review and merge `feature/bank-rec-feed` (PR 15), then `feature/schedule-rec-feed` (PR 16, stacked on it), then `feature/missing-recs` (stacked on 16).
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
    c. Done: approved asset, lease, bill and contract schedules feed their reconciliations (branch `feature/schedule-rec-feed`).
-   d. Create missing reconciliations from a trial balance import, so new balance sheet accounts are not missed.
+   d. Done: create missing reconciliations from a trial balance (branch `feature/missing-recs`).
 3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
 4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
 5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
@@ -42,6 +42,15 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Create missing reconciliations from a trial balance (Claude Code, branch feature/missing-recs, stacked on feature/schedule-rec-feed)
+
+- New dist/missing-recs.js, used by the Group TB import and the D365 trial balance check. A person ticks accounts and picks preparer, reviewer and due day. Nothing is created without that.
+- A trial balance does not mark balance sheet accounts, so the list uses leading digits (`recPrefix`, default 1,2,3).
+- The Group TB import no longer fails when no reconciliation matches, as long as the file has balances. `readTB` is split out of `stageTB`.
+- The D365 check offers accounts for the open month only, and none when the trial balance has arithmetic, balancing or opening errors.
+- New reconciliations are not added to the entity sign-off task's dependencies.
+- test-missing-recs.cjs covers it. Also run in Chromium with a real file.
 
 ### 2026-12-21: Approved schedules feed their reconciliations (Claude Code, branch feature/schedule-rec-feed, stacked on feature/bank-rec-feed)
 

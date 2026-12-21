@@ -74,6 +74,10 @@ The source lives in git. Clone the repository, then read AGENTS.md (instructions
 
 Import the statement under Finance desk → Cash matching, match the lines, enter the statement's closing balance and choose **Update bank reconciliation**. Unmatched lines become open items on the reconciliation. It can be signed off when they explain the whole difference. Open items carry into the next month and clear when a single matching line appears.
 
+## Accounts without a reconciliation
+
+**Import trial balance** and **GL analysis → Check D365 TB** list accounts with a balance that nobody reconciles. Accounts starting with 1, 2 or 3 are treated as balance sheet; change this on the list to suit your chart of accounts. Untick what you don't need, choose a preparer and reviewer, and create the rest. Each starts with its ledger balance and no support, and carries into later months. The D365 check offers this only for the open month and only when the trial balance adds up. Add the new reconciliations to the entity sign-off task's dependencies if sign-off should wait for them.
+
 ## Schedule-backed reconciliations
 
 Open a reconciliation as its preparer and choose **Take support from a schedule**. Support becomes the month-end total of the company's approved records: fixed asset net book value, cost or accumulated depreciation, lease asset or liability, unpaid supplier bills, or deferred income. Liabilities are negative. Records awaiting approval are counted and left out. If a schedule changes later, submission and approval are blocked until the preparer updates the balance. The link carries into the next month, and the balance must be updated there.

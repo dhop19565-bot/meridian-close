@@ -185,11 +185,11 @@ async function preview(){
  const file=$('#file').files[0];if(!file)return;
  try{
   if(file.size>5000000)throw Error('Choose a CSV up to 5 MB.');
-  const data=stageTB(month(),db.period,await file.text(),file.name);
+  const text=await file.text(),rows=groupRows37(text),data=stageTB(month(),db.period,text,file.name,rows.length>0);
   if($('#file')?.files[0]!==file)return;
-  staged={data,name:file.name};
+  staged={data,rows,name:file.name};
   const changed=data.filter(([t,g])=>g!==t.gl);
-  $('#preview').innerHTML='<h3>'+data.length+' matched · '+changed.length+' changed</h3><p>'+(month().tasks.filter(t=>t.code).length-data.length)+' reconciliations left unmatched.</p>'+changed.map(([t,g])=>'<div class="log">'+entities[t.entity]+' · '+t.code+'<br>'+gbp(t.gl)+' → '+gbp(g)+'</div>').join('')+(changed.length?'<br>'+b('Apply to '+fmt(db.period,true),'apply','','primary'):'')
+  $('#preview').innerHTML='<h3>'+data.length+' matched · '+changed.length+' changed</h3><p>'+(month().tasks.filter(t=>t.code).length-data.length)+' reconciliations left unmatched.</p>'+changed.map(([t,g])=>'<div class="log">'+entities[t.entity]+' · '+t.code+'<br>'+gbp(t.gl)+' → '+gbp(g)+'</div>').join('')+(changed.length?'<br>'+b('Apply to '+fmt(db.period,true),'apply','','primary'):'')+offer37(rows,file.name)
  }catch(e){error(e)}
 }
 function error(e){const el=$('.error');if(el){el.textContent=e.message;el.scrollIntoView({block:'nearest'})}else toast(e.message)}
@@ -208,6 +208,7 @@ function action(cmd){
  if(a.startsWith('ab'))return handle8(a,x);
  if(['glWatch','glResults','glStop14','glCheck14','glRead14'].includes(a))return handle14(a,x).catch(error);
  if(service4?.access&&['deskLab','newSpace','makeSpace'].includes(a))throw Error('Workspace switching is restricted.');
+ if(a.startsWith('missing37'))return handleMissing37(a.slice(9));
  if(a.startsWith('feed35'))return handleFeed35(a.slice(6),x);
  if(a.startsWith('desk'))return handle15(a,x).catch(error);
  if(a.startsWith('gl'))return handle10(a,x).catch(error);
@@ -272,7 +273,9 @@ function action(cmd){
  if(a==='apply'&&staged){
   note(m,null,who,'Imported '+staged.name+' · '+staged.data.length+' balances');
   for(const [row,g] of staged.data){saveEvidence(m,row,who,g,row.source,row.proof,true);delete row.glSync12}
-  staged=null;page=1;entity=-1;clearFilters();return finish('Balances refreshed')
+  const {rows,name}=staged;staged=null;page=1;entity=-1;clearFilters();finish('Balances refreshed');
+  if(offer37(rows,name)&&listed37(missing37.found,prefixes37()).length)openMissing37(missing37.found,name);
+  return
  }
  if(a==='roll'){
   const p=nextPeriod(db.period);
