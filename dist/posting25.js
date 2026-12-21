@@ -10,16 +10,18 @@ function go25(id){
 const prepaid25=r=>r.bal||r.export25?.prepaid||code17(r);
 function journal25(r,prepaid=prepaid25(r)){
  const pp=r.kind==='Prepayment',text=[r.vendor,r.invoice].filter(Boolean).join(' '),line=(a,v)=>({a,v,text});
- return {uid:r.uid,e:r.e,p:r.p,date:lastDate(r.p),name:r.kind+' '+r.vendor,lines:pp?[line(r.bal||prepaid,r.value),line(r.led||r.credit,-r.value)]:[line(r.led||r.expense,r.value),line(r.bal||r.credit,-r.value)],reverse:!pp}
+ return {uid:r.uid,e:r.e,p:r.p,date:lastDate(r.p),name:r.kind+' '+r.vendor,lines:pp?[line(r.bal||prepaid,r.value),line(r.led||r.credit,-r.value)]:[...(r.splits?r.splits.map(x=>line(x.led,x.v)):[line(r.led||r.expense,r.value)]),line(r.bal||r.credit,-r.value)],reverse:!pp}
 }
 function match25(r,reverse=false){
- const p=reverse?nextPeriod(r.p):r.p,pp=r.kind==='Prepayment',dr=pp?main36(prepaid25(r)):r.expense,cr=r.credit;
+ const p=reverse?nextPeriod(r.p):r.p,sign=reverse?-1:1;
  // D365 exports have no Adjustment ID column, so the reference in the description counts too.
  const data=rows16(db,r.e,p),actual=data.filter(l=>l.adjustment===r.uid||!!l.text&&(l.text.includes(r.uid)||l.text.includes(ref36(r))));
- const expect=[{a:dr,v:reverse?-r.value:r.value},{a:cr,v:reverse?r.value:-r.value}];
+ const expect=journal25(r).lines.map(l=>({a:main36(l.a),v:l.v*sign}));
+ // Compared by account, because a split may be posted as one line per account.
+ const net=ls=>JSON.stringify([...group11(ls,l=>l.a)].map(([a,g])=>[a,sum9(g.map(l=>l.v))]).sort());
  const date=reverse?p+'-01':lastDate(p);
- const exact=actual.length===2&&actual.every(l=>l.d===date&&l.j===actual[0].j)&&expect.every(t=>actual.some(x=>x.a===t.a&&x.v===t.v));
- const status=!data.length?'No extract':!actual.length?'Not found':exact?'Matched':actual.length>2?'Possible duplicate':'Mismatch';
+ const exact=actual.length>1&&actual.length<=expect.length&&actual.every(l=>l.d===date&&l.j===actual[0].j)&&net(actual)===net(expect);
+ const status=!data.length?'No extract':!actual.length?'Not found':exact?'Matched':actual.length>expect.length?'Possible duplicate':'Mismatch';
  return {r,p,reverse,date,actual,expect,status,exact}
 }
 function posting25(){
