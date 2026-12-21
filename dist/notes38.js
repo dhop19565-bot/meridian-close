@@ -14,7 +14,7 @@ function pointsBox38(t){
  if(!list.length&&t.phase===3)return '';
  return `<div class="section"><h3>Review notes${open?' · '+open+' open':''}</h3></div>${open?'<p class="warn">Open notes must be cleared before approval. Only the person who raised a note, or the reviewer, can clear it.</p>':''}
  ${list.map(p=>pointBody38(t,p)).join('')}
- ${t.phase<3?`${area('point38','Raise a review note')}<label>For<select id="to38">${options(team,db.actor===t.owner?t.reviewer:t.owner)}</select></label>${btn15('Raise note','X38Raise:'+t.id,'plus')}`:''}`
+ ${t.phase<3?`${area('point38','Raise a review note')}<label>For<select id="to38">${options(team,db.actor===t.owner?reviewerNow(t):t.owner)}</select></label>${btn15('Raise note','X38Raise:'+t.id,'plus')}`:''}`
 }
 function body38(){
  const all=allPoints38(),mine=forMe38(),groups=[all.filter(x=>!x.p.closed),mine,all.filter(x=>x.p.closed)],list=groups[filter38];

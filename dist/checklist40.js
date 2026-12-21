@@ -1,8 +1,8 @@
 'use strict';
 // Checklist import (CSV or Excel) and bulk edits. An import is checked in full on a copy of the month before anything changes.
 let import40=null;
-const head40=['Company','Task','Preparer','Reviewer','Due','Account','Depends on','Instructions','Prep minutes','Review minutes'];
-const names40={company:['company','entity','legal entity'],task:['task','task name','checklist item','name','title'],prep:['preparer','owner','assignee','assigned to','prepared by'],review:['reviewer','approver','reviewed by'],due:['due','due day','deadline','business day','working day','bd','wd','due date'],code:['account','gl account','account number','main account'],deps:['depends on','dependencies','predecessors','dependency'],desc:['instructions','description','notes','details'],prepMins:['prep minutes'],reviewMins:['review minutes']};
+const head40=['Company','Task','Preparer','Reviewer','Due','Account','Depends on','Instructions','Prep minutes','Review minutes','Second reviewer'];
+const names40={company:['company','entity','legal entity'],task:['task','task name','checklist item','name','title'],prep:['preparer','owner','assignee','assigned to','prepared by'],review:['reviewer','approver','reviewed by'],review2:['second reviewer','final reviewer','final approver','reviewer 2'],due:['due','due day','deadline','business day','working day','bd','wd','due date'],code:['account','gl account','account number','main account'],deps:['depends on','dependencies','predecessors','dependency'],desc:['instructions','description','notes','details'],prepMins:['prep minutes'],reviewMins:['review minutes']};
 const norm40=s=>String(s??'').trim().toLowerCase().replace(/\s+/g,' ');
 // ISO, UK or Excel date to ISO, or an error.
 function anyDate40(v,century=false){
@@ -42,9 +42,10 @@ function read40(input,p,century){
    const name=at('task');if(!name||name.length>110)throw Error('the task needs a name of up to 110 characters.');
    const code=at('code').replace(/^(none|n\/a|-)$/i,'');if(code&&!/^[1-9]\d{0,9}$/.test(code))throw Error('account "'+code+'" must be 1–10 digits with no leading zero.');
    const owner=find(team,at('prep'),'preparer'),reviewer=find(team,at('review'),'reviewer');if(owner===reviewer)throw Error('preparer and reviewer must be different people.');
+   const reviewer2=at('review2')?find(team,at('review2'),'second reviewer'):null;if(rolesClash(owner,reviewer,reviewer2))throw Error('the second reviewer must be a third person.');
    const all=/^(all|all companies|all entities)$/i.test(at('company')),list=col.company<0?[0]:all?entities.map((_,e)=>e):[find(entities,at('company'),'company')];
    const bd=due40(at('due'),p,century);
-   for(const entity of list)out.push({row:i+2,deps:at('deps').split(/[;|\n]/).map(s=>s.trim()).filter(Boolean),given:{desc:col.desc>=0,code:col.code>=0,deps:col.deps>=0,mins:col.prepMins>=0||col.reviewMins>=0},fields:{name,desc:at('desc').slice(0,1800),entity,owner,reviewer,code:+code||0,bd,due:deadline(p,bd),prepMins:mins('prepMins',30),reviewMins:mins('reviewMins',15)}})
+   for(const entity of list)out.push({row:i+2,deps:at('deps').split(/[;|\n]/).map(s=>s.trim()).filter(Boolean),given:{desc:col.desc>=0,code:col.code>=0,review2:col.review2>=0,deps:col.deps>=0,mins:col.prepMins>=0||col.reviewMins>=0},fields:{name,desc:at('desc').slice(0,1800),entity,owner,reviewer,reviewer2,code:+code||0,bd,due:deadline(p,bd),prepMins:mins('prepMins',30),reviewMins:mins('reviewMins',15)}})
   }catch(e){errors.push('Row '+(i+2)+': '+e.message)}
  });
  return {out,errors}
@@ -62,7 +63,7 @@ function plan40(w,p,input,who,century=false){
    if(hits.length>1)throw Error('the checklist already has two tasks called "'+f.name+'" for '+entities[f.entity]+'.');
    if(old?.phase>=2){kept.push(old);continue}
    if(old){
-    if(!r.given.desc)f.desc=old.desc;if(!r.given.code)f.code=old.code;if(!r.given.mins){f.prepMins=old.prepMins;f.reviewMins=old.reviewMins}
+    if(!r.given.desc)f.desc=old.desc;if(!r.given.code)f.code=old.code;if(!r.given.review2)f.reviewer2=old.reviewer2??null;if(!r.given.mins){f.prepMins=old.prepMins;f.reviewMins=old.reviewMins}
     r.differs=Object.keys(f).some(k=>JSON.stringify(f[k]??null)!==JSON.stringify(old[k]??null));
     if(r.differs)configure(m,who,{...f,auto:old.code===f.code?old.auto:!!f.code,deps:old.deps},old.id);
     done.push({r,t:old,isNew:false})
@@ -80,7 +81,7 @@ function plan40(w,p,input,who,century=false){
  errors.sort((a,b)=>parseInt(a.slice(4))-parseInt(b.slice(4)));
  return {month:m,errors,added,changed,unchanged,kept}
 }
-const export40=()=>[head40,...scoped().map(t=>[entities[t.entity],t.name,team[t.owner],team[t.reviewer],'BD'+(t.bd<0?'':'+')+t.bd,t.code||'',t.deps.map(id=>{const d=findTask(month(),id);return (d.entity===t.entity?'':entities[d.entity]+': ')+d.name}).join('; '),t.desc,t.prepMins,t.reviewMins])];
+const export40=()=>[head40,...scoped().map(t=>[entities[t.entity],t.name,team[t.owner],team[t.reviewer],'BD'+(t.bd<0?'':'+')+t.bd,t.code||'',t.deps.map(id=>{const d=findTask(month(),id);return (d.entity===t.entity?'':entities[d.entity]+': ')+d.name}).join('; '),t.desc,t.prepMins,t.reviewMins,second(t)===null?'':team[t.reviewer2]])];
 function open40(){
  import40=null;show('Import checklist',`<h2>${fmt(db.period,true)}</h2><p>Choose a CSV or Excel file with one task per row. It needs Task, Preparer, Reviewer and Due${entities.length>1?', and Company (or All)':''}. Due can be a working day such as BD+3, or a date.</p>
  <p>Account, Depends on, Instructions and minutes are optional. A task with the same company and name is updated. Tasks missing from the file stay.</p>
@@ -120,7 +121,7 @@ function applyBulk40(w,p,ids,who,{owner,reviewer,shift}){
  const m=structuredClone(w.months[p]);
  for(const id of ids){
   const t=findTask(m,id),bd=t.bd+(shift||0),o=owner??t.owner,r=reviewer??t.reviewer;
-  if(o===r)throw Error(t.name+' would have the same preparer and reviewer.');
+  if(rolesClash(o,r,second(t)))throw Error(t.name+' would have the same preparer and reviewer, or repeat a reviewer.');
   if(!Number.isInteger(bd)||Math.abs(bd)>25)throw Error(t.name+' would be more than 25 working days from month end.');
   const {name,desc,entity,code,prepMins,reviewMins,auto,deps}=t;
   configure(m,who,{name,desc,entity,code,prepMins,reviewMins,auto,deps,owner:o,reviewer:r,bd,due:deadline(p,bd)},id)

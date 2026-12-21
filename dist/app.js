@@ -58,8 +58,8 @@ function clearFilters(){filter9=0;resetPlan();tab=0;q='';filter=assigned=-1;coll
 const scoped=()=>month().tasks.filter(t=>(entity<0||t.entity===entity)&&(page!==1||t.code));
 const late=t=>t.phase!==3&&t.due<today();
 const tabs=['All tasks','My work','In review','Blocked','Overdue','Variances'];
-function test(t,i){return [true,(t.phase===2?t.reviewer:t.owner)===db.actor&&t.phase!==3,t.phase===2,taskStatus(month(),t)===4,late(t),!!unexplained(t)][i]}
-function visible(){return scoped().filter(t=>test(t,tab)&&(filter<0||filter===taskStatus(month(),t))&&(assigned<0||t.owner===assigned||t.reviewer===assigned)&&[t.name,t.code||'',entities[t.entity],team[t.owner],team[t.reviewer],t.proof].join(' ').toLowerCase().includes(q.toLowerCase().trim()))}
+function test(t,i){return [true,(t.phase===2?reviewerNow(t):t.owner)===db.actor&&t.phase!==3,t.phase===2,taskStatus(month(),t)===4,late(t),!!unexplained(t)][i]}
+function visible(){return scoped().filter(t=>test(t,tab)&&(filter<0||filter===taskStatus(month(),t))&&(assigned<0||t.owner===assigned||t.reviewer===assigned||second(t)===assigned)&&[t.name,t.code||'',entities[t.entity],team[t.owner],team[t.reviewer],t.proof].join(' ').toLowerCase().includes(q.toLowerCase().trim()))}
 let contrast6=false;
 try{contrast6=localStorage.getItem('meridian-contrast')==='more'}catch{}
 function render(){
@@ -115,12 +115,12 @@ const area=(id,name,v='',extra='')=>'<label>'+name+'<textarea id="'+id+'" maxlen
 function task(id){
  excelChoice=null;
  selected=id;
- const t=findTask(month(),id),mine=db.actor===t.owner,reviewer=db.actor===t.reviewer,block=waiting(month(),t).length,editable=mine&&t.phase<2,disable=editable?'':'disabled';
- const role=t.phase>=2?t.reviewer:t.owner;
+ const t=findTask(month(),id),mine=db.actor===t.owner,reviewer=db.actor===reviewerNow(t),block=waiting(month(),t).length,editable=mine&&t.phase<2,disable=editable?'':'disabled';
+ const role=t.phase>=2?reviewerNow(t):t.owner;
  show(entities[t.entity]+' · '+fmt(db.period,true),`
  <div class="pair">${badge(taskStatus(month(),t))}${t.phase<2&&!t.case12?b('Edit task','edit','','link'):''}</div>
  <h2>${esc(t.name)}</h2><div class="guide7"><strong>${t.phase===3?'Complete':role===db.actor?'Your next step':'Next for '+esc(team[role])}</strong><p>${esc(tip7(t))}</p>${t.phase!==3&&role!==db.actor?b('Switch to '+team[role],'switch:'+role,'','link'):ppPending(t)?h7('Review invoices','Pending:'+t.entity,'file','link'):block?b('Open first dependency','open:'+waiting(month(),t)[0].id,'right','link'):''}</div><p>${esc(t.desc)}</p>
- <div class="cols"><div><small>Preparer</small>${person(t.owner,true)}</div><div><small>Reviewer</small>${person(t.reviewer,true)}</div></div>
+ <div class="cols"><div><small>Preparer</small>${person(t.owner,true)}</div><div><small>Reviewer</small>${person(t.reviewer,true)}${t.first44?'<small>Reviewed '+fmt(day39(t.first44.at))+'</small>':''}</div>${second(t)===null?'':`<div><small>Second reviewer</small>${person(t.reviewer2,true)}</div>`}</div>
  <p class="${late(t)?'late':''}">Due ${fmt(t.due)} ${t.due.slice(0,4)} · BD${t.bd>0?'+':''}${t.bd}</p>
  <div class="tools taskTools"><small>${duration(t.prepMins)} prep · ${duration(t.reviewMins)} review</small>${t.phase<3?b('Reassign','delegate:'+t.id,'','link')+b(t.escalation?'Clear flag':'Escalate','escalate:'+t.id,'','link'):''}</div>
  ${t.escalation?'<p class="warn">'+esc(t.escalation)+'</p>':''}
@@ -140,7 +140,7 @@ function task(id){
  ${editable?'<div class="tools">'+b('Save evidence','save','','primary')+(!block&&!t.pending9?b('Submit for review','submit'):'')+'</div>':''}</div>
  <div class="tools">
  ${mine&&!t.phase&&!block?b('Start task','start'):''}
- ${reviewer&&t.phase===2?b('Approve','approve','check','primary')+b('Request changes','return'):''}
+ ${reviewer&&t.phase===2?b(second(t)!==null&&!t.first44?'Pass to '+team[t.reviewer2]:'Approve','approve','check','primary')+b('Request changes','return'):''}
  ${mine&&t.phase>=2?b('Reopen','reopen'):''}
  
  ${t.phase===3&&!mine?b('Switch to '+team[t.owner]+' to reopen','switch:'+t.owner,'','link'):''}
@@ -159,6 +159,7 @@ function edit(id){
  ${area('desc','Instructions',t.desc)}
  <label>Entity<select id="company">${options(entities,t.entity)}</select></label>
  <div class="cols"><label>Preparer<select id="prep">${options(team,t.owner)}</select></label><label>Reviewer<select id="review">${options(team,t.reviewer)}</select></label></div>
+ <label>Second reviewer<select id="review2">${opt('','None',t.reviewer2??'')+options(team,t.reviewer2??-1)}</select></label>
  <label>Reconciliation account<select id="account">${opt(0,'None · manual task',t.code)+Object.entries(codes).map(([k,v])=>opt(k,k+' · '+v,t.code)).join('')+opt(-1,'Other account…',t.code&&!codes[t.code]?-1:0)}</select></label>
  <div id="customCode" ${t.code&&!codes[t.code]?'':'hidden'}>${input('otherCode','GL account number',t.code&&!codes[t.code]?t.code:'','inputmode="numeric" maxlength="10"')}</div>
  <label><input type="checkbox" id="auto" ${t.auto?'checked':''}> Auto-submit exact matches for review</label>
@@ -171,7 +172,7 @@ function edit(id){
 }
 function download(){
  const data=page===2?[['Period','Timestamp','Profile','Entity','Task','Event'],...events().map(h=>{const t=findTask(month(),h.id);return [db.period,h.at,team[h.who]||h.who,entities[t?.entity],t?.name,h.msg]})]:
- [['Period','Company','Task','Preparer','Reviewer','Due','Status','Dependencies','Account','Ledger GBP','Workpaper GBP','Difference GBP','Evidence'],...visible().map(t=>[db.period,entities[t.entity],t.name,team[t.owner],team[t.reviewer],t.due,states[taskStatus(month(),t)],t.deps.map(id=>findTask(month(),id).name).join(' / '),t.code||'',amount(t.gl),amount(t.source),amount(gap(t)),t.proof])];
+ [['Period','Company','Task','Preparer','Reviewer','Due','Status','Dependencies','Account','Ledger GBP','Workpaper GBP','Difference GBP','Evidence'],...visible().map(t=>[db.period,entities[t.entity],t.name,team[t.owner],reviewerNames(t),t.due,states[taskStatus(month(),t)],t.deps.map(id=>findTask(month(),id).name).join(' / '),t.code||'',amount(t.gl),amount(t.source),amount(gap(t)),t.proof])];
  const safe=x=>{let s=String(x??'');if(/^\s*[=+@-]/.test(s)&&!/^[-+]\d+(\.\d+)?$/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
  const href=URL.createObjectURL(new Blob(['\uFEFF'+data.map(r=>r.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}));
  const a=document.createElement('a');a.href=href;a.download=pages[page]+'-'+db.period+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(href),3000)
@@ -234,7 +235,7 @@ function action(cmd){
   if(![prepMins,reviewMins].every(n=>Number.isInteger(n)&&n>=1&&n<=1440))throw Error('Use whole minutes between 1 and 1,440.');
   const code=+val('account')===-1?val('otherCode').trim():val('account');
   if(+val('account')===-1&&!/^[1-9]\d{0,9}$/.test(code))throw Error('Use a GL number with 1–10 digits and no leading zero.');
-  const fields={prepMins,reviewMins,name:val('title').trim(),desc:val('desc').trim(),entity:+val('company'),owner:+val('prep'),reviewer:+val('review'),code:+code,auto:$('#auto').checked,bd,due:deadline(db.period,bd),deps:[...document.querySelectorAll('[name=dep]:checked')].map(d=>+d.value)};
+  const fields={prepMins,reviewMins,name:val('title').trim(),desc:val('desc').trim(),entity:+val('company'),owner:+val('prep'),reviewer:+val('review'),reviewer2:val('review2')?+val('review2'):null,code:+code,auto:$('#auto').checked,bd,due:deadline(db.period,bd),deps:[...document.querySelectorAll('[name=dep]:checked')].map(d=>+d.value)};
   const row=configure(m,who,fields,selected);
   clearFilters();if(entity!==-1)entity=row.entity;if(!row.code)page=0;
   return finish(selected?'Task updated':'Task added')
@@ -258,7 +259,7 @@ function action(cmd){
   saveEvidence(m,t,who,gl,source,proof);
   if(attached)t.activeFile=applied.id;
   if(a==='submit'&&t.phase!==2)act(m,t,who,'submit');
-  if(t.phase===2){persist();render();task(t.id);$('.panelBody h2').insertAdjacentHTML('afterend','<p class="badge s3">Submitted · awaiting '+team[t.reviewer]+'</p>');return}
+  if(t.phase===2){persist();render();task(t.id);$('.panelBody h2').insertAdjacentHTML('afterend','<p class="badge s3">Submitted · awaiting '+team[reviewerNow(t)]+'</p>');return}
   return finish('Evidence saved')
  }
  if(a==='approve'&&stale31(t))throw Error('Bank matching changed after submission. Return this reconciliation to the preparer.');
