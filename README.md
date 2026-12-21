@@ -74,6 +74,10 @@ The source lives in git. Clone the repository, then read AGENTS.md (instructions
 
 Import the statement under Finance desk → Cash matching, match the lines, enter the statement's closing balance and choose **Update bank reconciliation**. Unmatched lines become open items on the reconciliation. It can be signed off when they explain the whole difference. Open items carry into the next month and clear when a single matching line appears.
 
+A statement line that names nobody can stand for many ledger lines. **Match by rule** finds payment runs (every payment posted on a day adds up to it) and paying-in slips (a run of vouchers, or the only possible set of receipts, adds up to it). Slips are marked for the reviewer to check. If a run is close but does not agree, the question names the difference.
+
+The ledger checks also look for bills entered in an earlier month, in another company or with the amount slightly wrong, and regular bills on an unusual account. **Adjustments** lists last month's accruals that nobody reversed, and suggests accruals for regular bills by account, dimensions and amount, so supplier names in the descriptions help but are not needed. Results on test data are in docs/messy-month.md.
+
 ## Journals
 
 Finance desk → Journals is for journals you write yourself. Suggested accruals and deferrals stay under Adjustments.

@@ -44,6 +44,15 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Second messy month (Claude Code, branch feature/messy-month-2)
+
+- `regular16` (adjust16.js) finds regular bills by account, dimensions and amount. candidates16 and the "Not the usual account" flag both use it. Order matters: named series, then exact amounts, then nameless ones. A nameless series must never stop a suggestion made by name, which hid a real missing bill until it was fixed.
+- `groups51` (bankrec51.js) matches one statement line to many ledger lines. Only for statement lines that name nobody. Where two sets fit it matches nothing.
+- New ledger flags: again, near, cross, moved. `unreversed16` lists accruals not reversed; it does not draft a journal.
+- `cover16` reads service dates in short ledger text. detectDates still handles invoices.
+- Next: equipment is found by words only. An account-level rule or a person's own word list would do better than adding more words.
+- Results and limits: docs/messy-month.md. No real export has been tried.
+
 ### 2026-12-21: One-step start with sign-in (Claude Code, branch feature/easy-start)
 
 - Start_Meridian_Sign_In.command checks Node, runs sign-in-setup.cjs once (asks for a password, writes the access file) and opens the page. Every person in the first workspace gets a login with the same password, so it is for trying Meridian on one computer, not for real use.

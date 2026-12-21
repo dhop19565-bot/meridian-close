@@ -1,6 +1,7 @@
 'use strict';
 // A second messy month end, in two fictional worlds, checked against its answer key, then the bank rec agent working on it through the worker.
 // Run: node test-messy-month-2.cjs build/Meridian_Close_V35.html [seed]
+// The least each check must find is set for the default seed. Other seeds miss a few more: docs/messy-month.md has the rates.
 const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm'),path=require('node:path'),os=require('node:os'),http=require('node:http');
 const {core,database,createHandler,hashPassword}=require('./worker.cjs'),{engine,runBank}=require('./agents.cjs'),{write,PERIODS}=require('./tools/make-messy-month-2.cjs');
 const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'Meridian_Close_V'+fs.readFileSync(path.join(__dirname,'VERSION'),'utf8').trim()+'.html'),'utf8'),seed=+process.argv[3]||5;
