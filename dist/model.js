@@ -27,7 +27,17 @@ const gbp=n=>n==null?'—':(n/100).toLocaleString('en-GB',{style:'currency',curr
 const gap=t=>t.code&&t.gl!=null&&t.source!=null?t.gl-t.source:null;
 // Open reconciling items (support26.js) carry signed amounts. A difference is explained when they add up to it exactly.
 const openItems=t=>(t.items26||[]).filter(r=>!r.closed);
-const unexplained=t=>gap(t)==null?null:openItems(t).reduce((n,r)=>n-r.v,gap(t));
+const residual=t=>gap(t)==null?null:openItems(t).reduce((n,r)=>n-r.v,gap(t));
+// The close lead can accept small differences on a reconciliation, up to limit45 pennies. What is accepted is always shown and logged.
+const unexplained=t=>{const r=residual(t);return r!==null&&Math.abs(r)<=(t.limit45||0)?0:r};
+const accepted45=t=>unexplained(t)===0?residual(t):0;
+function setLimit45(w,p,ids,limit,who){
+ if(who!==w.lead)throw Error('Only the close lead can change what is accepted.');
+ if(!Number.isSafeInteger(limit)||limit<0||limit>1e8)throw Error('Use an amount from £0 to £1,000,000.');
+ const m=w.months[p];let n=0;
+ for(const t of m.tasks)if(ids.includes(t.id)&&t.code&&t.phase<2&&(t.limit45||0)!==limit){t.limit45=limit;note(m,t,who,limit?'Differences up to '+gbp(limit)+' accepted':'Differences no longer accepted');n++}
+ if(n)automate(m);return n
+}
 const explained=t=>unexplained(t)===0&&openItems(t).length>0;
 const findTask=(m,id)=>m.tasks.find(t=>t.id===id);
 const waiting=(m,t)=>t.deps.map(id=>findTask(m,id)).filter(d=>d.phase!==3);
@@ -38,6 +48,20 @@ const second=t=>Number.isInteger(t.reviewer2)?t.reviewer2:null;
 const reviewerNow=t=>second(t)!==null&&t.first44?t.reviewer2:t.reviewer;
 const reviewerNames=(t,people=team)=>people[t.reviewer]+(second(t)===null?'':', then '+people[t.reviewer2]);
 const rolesClash=(owner,reviewer,reviewer2)=>owner===reviewer||reviewer2!=null&&[owner,reviewer].includes(reviewer2);
+// Journals and suggested adjustments use the same two fields. From secondFrom47 pennies upwards a second reviewer is required.
+const needsSecond=(w,value)=>w.secondFrom47>0&&Math.abs(value)>=w.secondFrom47;
+function setSecond47(w,limit,who){
+ if(who!==w.lead)throw Error('Only the close lead can change when a second reviewer is needed.');
+ if(!Number.isSafeInteger(limit)||limit<0||limit>1e13)throw Error('Enter an amount in pounds, or 0 to turn this off.');
+ w.secondFrom47=limit||undefined;note(w.months[w.period],null,who,limit?'Journals and adjustments of '+gbp(limit)+' or more now need a second reviewer':'A second reviewer is no longer required by amount')
+}
+// Records the first of two reviews. Returns false when the decision is the final one.
+function firstReview47(w,r,value,who){
+ if(who!==reviewerNow(r)||rolesClash(r.owner,r.reviewer,second(r)))throw Error('Use the assigned independent reviewer.');
+ if(second(r)===null){if(needsSecond(w,value))throw Error('This needs a second reviewer. Return it so one can be added.');return false}
+ if(r.first44)return false;
+ r.first44={by:who,at:new Date().toISOString()};return true
+}
 function invalidate(m,t,reason,force=false){
  if(force||t.phase>=2){
   t.phase=1;t.first44=null;
@@ -47,8 +71,8 @@ function invalidate(m,t,reason,force=false){
 }
 function automate(m){
  for(const t of m.tasks){
-  if(!t.items26?.some(r=>!r.closed)&&!t.pending9&&!ppPending(t)&&t.auto&&t.code&&t.phase<2&&!t.hold&&gap(t)===0&&t.proof.trim()&&waiting(m,t).length===0){
-   t.phase=2;t.first44=null;note(m,t,'Meridian','Submitted automatically · balances agree at '+gbp(t.gl))
+  if(!t.items26?.some(r=>!r.closed)&&!t.pending9&&!ppPending(t)&&t.auto&&t.code&&t.phase<2&&!t.hold&&unexplained(t)===0&&t.proof.trim()&&waiting(m,t).length===0){
+   t.phase=2;t.first44=null;note(m,t,'Meridian','Submitted automatically · '+(accepted45(t)?gbp(accepted45(t))+' difference accepted, within the '+gbp(t.limit45)+' limit':'balances agree at '+gbp(t.gl)))
   }
  }
 }
@@ -99,7 +123,7 @@ const locked=(w,p)=>!!w.months[p]?.lock38;
 // Everything that belongs to one month. Two seals differ if anything in it changed. The lock itself is left out.
 function monthSeal(w,p){
  const {lock38,lockLog38,...m}=w.months[p],of=(list,k='p')=>(list||[]).filter(r=>r[k]===p),pick=(o,test)=>Object.entries(o||{}).filter(([k])=>test(k)).sort(([a],[b])=>a<b?-1:1);
- return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.match41),of(w.requests42),of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
+ return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.match41),of(w.requests42),of(w.fx46),w.rates46?.[p]??null,of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
   pick(w.gl10?.data,k=>k.endsWith('/'+p)),pick(w.gl10?.notes,k=>k.startsWith('["'+p+'"'))])
 }
 function lockProblems(w,p){
@@ -143,7 +167,7 @@ function testFault43(r){
  if(r.conclusion==='effective'&&fails)return ['conclusion','the test has a fail, so it cannot conclude effective without exceptions.'];
  return null
 }
-const itemNote=t=>explained(t)?' · '+gbp(gap(t))+' difference explained by '+openItems(t).length+' open item'+(openItems(t).length>1?'s':''):'';
+const itemNote=t=>(explained(t)?' · '+gbp(gap(t)-accepted45(t))+' difference explained by '+openItems(t).length+' open item'+(openItems(t).length>1?'s':''):'')+(accepted45(t)?' · '+gbp(accepted45(t))+' difference accepted, within the '+gbp(t.limit45)+' limit':'');
 function act(m,t,who,action,reason=''){
  if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');
  if(ppPending(t)&&['approve','submit'].includes(action))throw Error('Review all scanned invoices before sign-off.');

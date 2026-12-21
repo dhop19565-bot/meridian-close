@@ -39,9 +39,10 @@ function events(core,was,now){
  }
  const lists=[['requests42','request',r=>r.title,'Information needed from you by ','Answer to your request: ','Answer sent back to you: '],['journals36','journal',r=>r.name,'','Journal ready for your review: ','Journal sent back to you: '],['adjust16','adjustment',r=>r.kind+' for '+r.vendor,'','Suggested adjustment ready for your review: ','Suggested adjustment sent back to you: ']];
  for(const [key,,label,asked,ready,back] of lists){
-  const before=new Map((was[key]||[]).map(r=>[r.uid,r.status]));
+  const before=new Map((was[key]||[]).map(r=>[r.uid,r]));
   for(const r of now[key]||[]){
-   const s=before.get(r.uid);if(s===r.status)continue;const name=label(r)+' ('+co(r.e)+')';
+   const o=before.get(r.uid),s=o?.status,name=label(r)+' ('+co(r.e)+')';
+   if(s===r.status){if(s==='submitted'&&r.first44&&!o.first44)tell(core.reviewerNow(r),ready+name);continue}
    if(r.status==='submitted')tell(r.reviewer,ready+name);
    else if(r.status==='returned'&&s==='submitted')tell(r.owner,back+name);
    else if(asked&&r.status==='draft'&&!s)tell(r.owner,asked+dayName(r.due)+': '+name)

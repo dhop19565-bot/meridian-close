@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: materiality thresholds on reconciliations, then foreign currency. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gaps: rows marked To do in docs/parity.md. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -52,6 +52,28 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Chasing gives a message to copy. Nothing is sent.
 - `w.agents50` (team positions that are agents) is read here and added by the next PR. Agents are never chased.
 - Tests: test-organiser.cjs.
+
+### 2026-12-21: Second reviewer on journals and adjustments (Claude Code, branch feature/second-reviewer-journals)
+
+- Journals and suggested adjustments take an optional second reviewer, using the same `reviewer2` and `first44` fields as close tasks. A return, edit or reopen clears the first review.
+- The close lead can require two reviewers from an amount (`db.secondFrom47`, Finance desk > Close control). It is checked on submission and approval, in the app and by the worker.
+- The worker's shared record rules (`reviewRecords`) handle both reviews for any record type with `reviewer2`. The amount rule needs `value` in `recordSpecs`.
+- Journals waiting for review, or sent back, now show in each person's work list. Only adjustments did before.
+- Tests: test-second-journals.cjs, and a signed-in run in Chromium.
+
+### 2026-12-21: Foreign currency balances (Claude Code, branch feature/currency-balances)
+
+- Finance desk > Currency (dist/currency46.js). Month-end rates with a source (`db.rates46`), balances in their own currency (`db.fx46`), the revaluation against the sterling ledger, a draft journal, and support for the reconciliation.
+- Rates are whole millionths and conversion is exact integer arithmetic, rounded half away from zero.
+- Everything else is still sterling. Company books in another currency and group translation are not built.
+- Tests: test-currency.cjs.
+
+### 2026-12-21: Accepted differences (Claude Code, branch feature/accepted-differences)
+
+- The close lead sets how small an unexplained difference can be accepted (`t.limit45`, Close control). `residual(t)` is the true figure. `unexplained(t)` is zero when it is within the limit, and is what status and sign-off use.
+- What is accepted is shown on the task, written to the activity log at submission and approval, and totalled in Close control. The controls test still uses the true figure.
+- The worker refuses a limit set by anyone but the lead.
+- Tests: test-accepted-differences.cjs.
 
 ### 2026-12-21: Controls library and testing (Claude Code, branch feature/controls-testing)
 
