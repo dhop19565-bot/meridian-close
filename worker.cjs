@@ -436,6 +436,18 @@ Supported patterns:
 }
 
 
+const signInPage=message=>`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in · Meridian Close</title><style>
+ body{font:16px/1.5 system-ui;background:#f6f7fc;color:#18243a;display:grid;place-items:center;min-height:100vh;margin:0}
+ form{background:#fff;border:1px solid #e2e6f0;border-radius:12px;padding:32px;width:min(340px,86vw);box-sizing:border-box}
+ h1{font-size:24px;margin:0 0 20px}label{display:block;margin-bottom:16px}
+ input{display:block;box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-top:4px;border:1px solid #8b96ab;border-radius:8px}
+ button{width:100%;font:inherit;font-weight:600;padding:11px;border:0;border-radius:8px;background:#4c2fb3;color:#fff;cursor:pointer}
+ [role=alert]{background:#fff0d1;border-radius:8px;padding:10px 12px;margin:0 0 16px}
+ </style></head><body><form method="post" action="/sign-in"><h1>Meridian Close</h1>${message?`<p role="alert">${message}</p>`:''}
+ <label>Login<input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
+ <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+ <button>Sign in</button></form></body></html>`;
+
 function createHandler(store,html,host,info,env=process.env,transport=fetch,config={}){
  const session=randomUUID(),restricted=env.MERIDIAN_ACCESS_FILE;
  const accounts=restricted?JSON.parse(fs.readFileSync(restricted,'utf8')):null;
@@ -446,16 +458,24 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
  // Failed sign-ins per login: 10 within 15 minutes locks that login for the rest of the window.
  const failures=new Map(),WINDOW=15*60000,LIMIT=10;
  const locked=login=>{const f=(failures.get(login)||[]).filter(t=>Date.now()-t<WINDOW);failures.set(login,f);return f.length>=LIMIT};
- const verified=new Map();
- function signIn(header){
-  const raw=/^Basic ([A-Za-z0-9+/=]+)$/.exec(header||'')?.[1];
-  if(!raw)return {status:401};
-  const text=Buffer.from(raw,'base64').toString('utf8'),at=text.indexOf(':'),login=text.slice(0,at),password=text.slice(at+1);
-  const who=at>0&&accounts.find(a=>a.login===login);
+ // Checked for unknown logins too, so response time does not reveal which logins exist.
+ const decoy=accounts?hashPassword(randomUUID()):null;
+ function signIn(login,password){
+  const who=accounts.find(a=>a.login===login);
   if(who&&locked(login))return {status:429,login};
-  const ok=who&&(who.passwordHash?verified.get(login)===sha256(header)||checkPassword(password,who.passwordHash)&&(verified.set(login,sha256(header)),true):equal(password,who.password));
+  const ok=who&&!who.passwordHash?equal(password,who.password):checkPassword(password,who?.passwordHash||decoy)&&!!who;
   if(!ok){if(who)failures.get(login).push(Date.now());log('sign-in failed',{login:who?login:null,attempted:login.slice(0,64)});return {status:401,login}}
   return {status:200,who}
+ }
+ // Signed-in browsers. The cookie holds a random value and only its hash is kept here, in memory, so a restart signs everyone out.
+ // Background checks for new versions do not count as activity.
+ const signedIn=new Map(),IDLE=60*60000,MAX=12*60*60000,now=config.now||Date.now;
+ const cookie='meridian_'+(host.split(':')[1]||'local'),setCookie=(v,age)=>`${cookie}=${v}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}`;
+ const cookieKey=req=>{const v=(req.headers.cookie||'').split(';').map(c=>c.trim()).find(c=>c.startsWith(cookie+'='))?.slice(cookie.length+1);return v?sha256(v):null};
+ function expire(){
+  for(const [k,s] of signedIn)if(now()-s.seen>IDLE||now()-s.since>MAX){
+   signedIn.delete(k);log('session expired',{login:s.who.login,workspace:s.who.workspace,reason:now()-s.since>MAX?'12 hours':'60 minutes without activity'})
+  }
  }
  const equal=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&require('node:crypto').timingSafeEqual(x,y)};
  return async function handle(req,res){
@@ -467,10 +487,34 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
    if(req.headers.host!==host||req.headers.origin&&req.headers.origin!=='http://'+host)return send(403);
    let access=null;
    if(accounts){
-    const s=signIn(req.headers.authorization);
-    if(s.status===429)return send(429,{reason:'Too many failed sign-ins. Try again in 15 minutes.'});
-    if(s.status!==200){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Meridian local"','Cache-Control':'no-store'});res.end('Sign in');return}
-    const who=s.who;
+    expire();
+    const page=(status,message='',headers={})=>{
+     res.writeHead(status,{'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",...headers});
+     res.end(signInPage(message))
+    };
+    const key=cookieKey(req),current=signedIn.get(key);
+    if(req.url==='/sign-in'&&req.method==='POST'){
+     // Browsers always send Origin with a form post. Requiring it stops another site signing someone in.
+     if(req.headers.origin!=='http://'+host||!/^application\/x-www-form-urlencoded\b/.test(req.headers['content-type']||''))return send(403);
+     const chunks=[];let size=0;
+     for await(const chunk of req){size+=chunk.length;if(size>4096)return send(413);chunks.push(chunk)}
+     const form=new URLSearchParams(Buffer.concat(chunks).toString('utf8')),s=signIn((form.get('login')||'').trim(),form.get('password')||'');
+     if(s.status===429)return page(429,'Too many failed sign-ins. Try again in 15 minutes.');
+     if(s.status!==200)return page(401,'That login and password do not match.');
+     if(current){signedIn.delete(key);log('signed out',{login:current.who.login,workspace:current.who.workspace,reason:'signed in again'})}
+     const value=require('node:crypto').randomBytes(32).toString('base64url');
+     signedIn.set(sha256(value),{who:s.who,since:now(),seen:now()});
+     log('signed in',{login:s.who.login,workspace:s.who.workspace});
+     res.writeHead(303,{Location:'/','Set-Cookie':setCookie(value,MAX/1000),'Cache-Control':'no-store'});res.end();return
+    }
+    if(!current)return req.method==='GET'&&req.url==='/'?page(200,key?'Your session ended. Sign in again.':'',key?{'Set-Cookie':setCookie('',0)}:{}):send(401,{reason:'Sign in again.'});
+    const who=current.who;
+    if(req.url==='/sign-out'&&req.method==='POST'){
+     if(req.headers['x-meridian']!==sessions.get(who.login))return send(403);
+     signedIn.delete(key);log('signed out',{login:who.login,workspace:who.workspace});
+     res.writeHead(204,{'Set-Cookie':setCookie('',0),'Cache-Control':'no-store'});res.end();return
+    }
+    if(req.url!=='/version'&&!(req.url==='/state'&&req.method==='GET'))current.seen=now();
     access={login:who.login,workspace:who.workspace,role:who.role,person:typeof who.person==='string'?who.person:null};
     if(access.role==='viewer'&&req.method!=='GET'){log('write refused',{login:who.login,workspace:who.workspace,path:req.url.slice(0,40),reason:'viewer'});return send(403)}
    }

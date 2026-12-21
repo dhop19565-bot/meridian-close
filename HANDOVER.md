@@ -24,13 +24,13 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/bank-rec-feed` (PR 15), then `feature/schedule-rec-feed` (PR 16, stacked on it), then `feature/missing-recs` (stacked on 16).
+1. Review and merge `feature/sign-in-page`.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
    c. Done: approved asset, lease, bill and contract schedules feed their reconciliations (branch `feature/schedule-rec-feed`).
    d. Done: create missing reconciliations from a trial balance (branch `feature/missing-recs`).
-3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
+3. Done: sign-in page, session cookie, expiry and sign-out (branch `feature/sign-in-page`).
 4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
 5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
 
@@ -42,6 +42,15 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Sign-in page and sessions (Claude Code, branch feature/sign-in-page)
+
+- PRs 15, 16 and 17 merged to main with Darcy's approval.
+- worker.cjs `createHandler`: `/sign-in` and `/sign-out` replace HTTP Basic. Random session cookie (HttpOnly, SameSite=Strict), hash kept in memory, 60 minutes idle and 12 hours maximum. Sign-ins, sign-outs and expiry are audited. The sign-in form needs a matching Origin.
+- The per-login `X-Meridian` page token is unchanged and still required on every data request.
+- dist/bridge.js: a 401 keeps unsaved work queued (`expired4`) and sends it after the same person signs in again in another tab.
+- The "Demo profile" picker is still free to change. The worker, not the picker, decides who can approve.
+- test-sign-in.cjs runs over real HTTP. test-v20 and test-controls now sign in through the page. Also run in Chromium against the worker.
 
 ### 2026-12-21: Create missing reconciliations from a trial balance (Claude Code, branch feature/missing-recs, stacked on feature/schedule-rec-feed)
 

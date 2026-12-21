@@ -14,7 +14,12 @@ Set `MERIDIAN_ACCESS_FILE` to a private JSON array, kept outside the project:
 - Plain-text `password` entries still load, but the worker warns at startup. Replace them.
 - Logins may not contain colons or spaces. Roles are `editor` or `viewer`. Each login sees one workspace.
 - After 10 failed sign-ins for a login within 15 minutes, that login gets HTTP 429 until the window passes, even with the right password.
-- This is still HTTP Basic on loopback only. Never expose the port to a network.
+- Signing in uses a page served by the worker. HTTP Basic is no longer accepted.
+- The session is a random value in an `HttpOnly`, `SameSite=Strict` cookie. The worker keeps only its hash, in memory, so restarting the worker signs everyone out.
+- A session ends after 60 minutes without activity, or 12 hours after signing in. Background checks for new versions do not count as activity.
+- If a session ends with unsaved work, the page keeps it. Sign in again in a new tab as the same person and the work is saved.
+- **Sign out** is at the bottom of the menu. It ends the session on the server.
+- This is plain HTTP on loopback only, so the cookie is not marked `Secure`. Never expose the port to a network.
 
 ## Audit log
 
@@ -22,7 +27,7 @@ Every worker database has an `audit` table:
 
 - **Append-only.** SQLite triggers refuse UPDATE and DELETE.
 - **Hash-chained.** Each entry's SHA-256 covers the previous entry's hash, so an edit made by bypassing the triggers is detected.
-- Recorded events: `sign-in failed` (with the attempted login, never the password), `write refused` (viewer), `save refused` (outside workspace), `save conflict`, `state saved` (login, workspace, new version, size and SHA-256 of the saved state) and `ledger read` (D365 period pulled).
+- Recorded events: `sign-in failed` (with the attempted login, never the password), `signed in`, `signed out`, `session expired`, `write refused` (viewer), `save refused` (outside workspace), `save conflict`, `state saved` (login, workspace, new version, size and SHA-256 of the saved state) and `ledger read` (D365 period pulled).
 - `node worker.cjs --audit [n]` shows the latest entries. `node worker.cjs --audit-verify` checks the chain and exits non-zero if it is broken.
 
 ## Close task sign-off (enforced by the worker)
