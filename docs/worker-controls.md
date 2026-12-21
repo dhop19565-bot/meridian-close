@@ -67,7 +67,9 @@ Files attached in the app are stored in the worker's database, up to 25 MB each,
 - Viewers can open files but not attach them. Other workspaces cannot open them.
 - `--recover` copies the files with the workspace.
 - Files attached before this change are only in the browser that attached them. Attach them again.
-- Replacing the files on a close task is not yet checked against its approval. Files on journals and adjustments are.
+- Only the preparer can change the files on a close task (`not-preparer`). They cannot change while the task is in review (`edited-in-review`) or after approval (`edited-after-approval`). The exception in review is a replacement workbook that still agrees on an automatic task, which counts as a new submission.
+- A newly attached file must be one the server holds, with the same SHA-256 (`file-missing`). This applies to close tasks, prepayment lines, adjustments, journals and custom app records.
+- A close task cannot be approved while its linked workbook exists only in someone's browser (`file-missing`). Older copies and files saved on other records before this rule are not rechecked.
 
 ### Journals
 

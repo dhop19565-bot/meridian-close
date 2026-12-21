@@ -14,6 +14,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 - 2026-12-21: Server-side controls (sign-in, roles, approvals, audit) come before further D365 connector work. PR #5 stays parked.
 
+- 2026-12-21: Darcy's standing instruction is to merge without asking. Merge your own PRs in order once CI is green, then tell Darcy. It does not cover PR #5, which stays parked.
 - 2026-12-21: Code lives in git (private repo). Generated HTML and `build/` are gitignored. CI runs build.py on Node 24.
 - 2026-12-21: AGENTS.md is the single source of tool-neutral instructions. CLAUDE.md just points to it.
 - 2026-12-21: Do not build Meridian's own accounting engine. The V36 "balanced journal sandbox" proposed in the V35 handover is on hold. The ERP is the book of record and Meridian integrates with it.
@@ -24,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/d365-journal-export` (PR 21), then `feature/server-files` (stacked on it). Next: check the files on a close task as part of its approval, then the D365 file for suggested accruals and deferrals.
+1. Merge `feature/task-file-approval` once CI is green. Next: the D365 file for suggested accruals and deferrals, which still export as a plain CSV.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -42,6 +43,15 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Files on a close task are part of its approval (Claude Code, branch feature/task-file-approval)
+
+- PRs 21 and 22 are merged. This closes the gap they left: a close task's files could be swapped after approval.
+- worker.cjs `reviewChanges`: only the preparer changes a task's files, and not in review or after approval. An automatic task may take a new workbook in review if it still agrees, because the app submits it again.
+- New `reviewFiles`: any newly attached file, on any record, must be held by the server with the same SHA-256. A close task cannot be approved while its linked workbook is only in someone's browser. Older references are left alone so they do not block unrelated saves.
+- Supporting copies on a prepayment schedule now need the task open and its preparer (dist/excel.js).
+- README said attachments stay in the browser even with the worker. Corrected.
+- Tests are in test-controls.cjs. Also run in Chromium with two signed-in people and a real workbook.
 
 ### 2026-12-21: Supporting files on the server, and on journals (Claude Code, branch feature/server-files, stacked on feature/d365-journal-export)
 

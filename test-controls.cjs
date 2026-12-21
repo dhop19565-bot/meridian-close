@@ -173,6 +173,33 @@ async function signIn(handler,login,password){
   await refused('oth',(w,ts)=>{one(ts,993).items26[0].reason='Changed'},'edited-in-review');
   assert.equal((await attempt('rev',(w,ts)=>{one(ts,993).phase=3})).code,200);
   await refused('oth',(w,ts)=>{one(ts,993).items26[0].reason='Changed'},'edited-after-approval');
+  // Files on a close task: preparer only, fixed in review and after approval, and held by the server
+  const keep=(name,space=ws)=>{const data=Buffer.from(name),f={id:require('node:crypto').randomUUID(),name,sha256:require('node:crypto').createHash('sha256').update(data).digest('hex')};store.putFile({...f,workspace:space,size:data.length,at:'2026-12-21T00:00:00Z',data});return f};
+  const f1=keep('Fictional rec.xlsx'),f2=keep('Fictional rec v2.xlsx'),lost={...f1,id:'11111111-1111-4111-8111-111111111111'},away=keep('Elsewhere.xlsx','other-space');
+  const link=(t,f)=>{t.files=[...(t.files||[]),f];t.activeFile=f.id};
+  assert.equal((await attempt('oth',(w,ts)=>{ts.push({...plain,id:992,code:'9992'},{...plain,id:991,code:'9991',auto:true,phase:2})})).code,200);
+  await refused('rev',(w,ts)=>link(one(ts,992),f1),'not-preparer');
+  await refused('anon',(w,ts)=>link(one(ts,992),f1),'no-identity');
+  for(const f of [lost,away,{...f1,sha256:f2.sha256}])await refused('oth',(w,ts)=>link(one(ts,992),f),'file-missing');
+  assert.equal((await attempt('oth',(w,ts)=>link(one(ts,992),f1))).code,200);
+  await refused('rev',(w,ts)=>{one(ts,992).files=[]},'not-preparer');
+  assert.equal((await attempt('oth',(w,ts)=>{one(ts,992).phase=2})).code,200);
+  await refused('oth',(w,ts)=>link(one(ts,992),f2),'edited-in-review');
+  await refused('rev',(w,ts)=>{one(ts,992).phase=3;link(one(ts,992),f2)},'not-preparer');
+  assert.equal((await attempt('rev',(w,ts)=>{one(ts,992).phase=3})).code,200);
+  await refused('oth',(w,ts)=>link(one(ts,992),f2),'edited-after-approval');
+  await refused('oth',(w,ts)=>{one(ts,992).activeFile=null},'edited-after-approval');
+  await refused('oth',(w,ts)=>{one(ts,992).files[0].name='Renamed.xlsx'},'edited-after-approval');
+  assert.equal((await attempt('oth',(w,ts)=>{const t=one(ts,992);t.phase=2;link(t,f2)})).code,200,'reopened, replaced and submitted again');
+  // An automatic task resubmits itself when the new workbook still agrees
+  assert.equal((await attempt('oth',(w,ts)=>link(one(ts,991),f1))).code,200);
+  // A workbook linked before files were stored here must be attached again before approval, but does not block other work
+  {const book=core.decodeBook(store.read().data),t=one(book.spaces[0].months[w0.period].tasks,992);link(t,{id:lost.id,name:'Old.xlsx'});store.save(core.encodeBook(book),store.read().version)}
+  await refused('rev',(w,ts)=>{one(ts,992).phase=3},'file-missing');
+  assert.equal((await attempt('rev',(w,ts)=>{const t=one(ts,992);t.phase=1;t.hold=true})).code,200);
+  assert.equal((await attempt('oth',(w,ts)=>{const t=one(ts,992);link(t,f1);t.phase=2;t.hold=false})).code,200);
+  assert.equal((await attempt('rev',(w,ts)=>{one(ts,992).phase=3})).code,200);
+  await refused('oth',w=>{w.adjust16.push({...adj,uid:'adj-lost',file:lost})},'file-missing');
   // Automatic submission and approval merged into one save is the app's own behaviour
   assert.equal((await attempt('rev',(w,ts)=>{one(ts,996).phase=3})).code,200);
   assert.equal((await attempt('oth',w=>{w.adjust16.push({...adj,uid:'adj-2'})})).code,200);
