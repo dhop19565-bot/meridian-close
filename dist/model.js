@@ -155,7 +155,7 @@ function configure(m,who,fields,id=0){
  if(fields.deps.some(reaches))throw Error('A dependency would create a circular workflow.');
  if(fields.code&&m.tasks.some(x=>x.id!==id&&x.code===fields.code&&x.entity===fields.entity))throw Error('That account already has a reconciliation for this company.');
  if(t&&(t.entity!==fields.entity||t.code!==fields.code))Object.assign(t,{source:null,gl:null,proof:'',phase:0,hold:false,mapping:null,escalation:null});
- const row=Object.assign(t||{id:Math.max(0,...m.tasks.map(t=>t.id))+1,phase:0,gl:null,source:null,proof:'',hold:false},fields);
+ const row=Object.assign(t||{id:Math.max(0,...m.tasks.map(t=>t.id),...m.history.map(h=>h.id||0))+1,phase:0,gl:null,source:null,proof:'',hold:false},fields);
  if(!t)m.tasks.push(row);
  note(m,row,who,(t?'Updated':'Created')+' · '+row.name+' · '+team[row.owner]+' / '+team[row.reviewer]+' · '+row.due);
  automate(m);return row

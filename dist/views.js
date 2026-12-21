@@ -143,7 +143,7 @@ function nextActions(){
  if(page===3)return b('Export workload','loadCsv','download')+b('Add task','add','plus','primary');
  if(page===4)return b('Export calendar','ics','calendar')+b('Add task','add','plus','primary');
  if(page===5)return b('Reminder rules','settings','clock');
- return b('Export CSV','export','download')+(page===2?'':page===0?b('Add task','add','plus','primary'):b('Import support CSV','workpapers','file')+b('Import trial balance','import','upload','primary'))
+ return b('Export CSV','export','download')+(page===2?'':page===0?btn15('Import checklist','X40Open','upload')+btn15('Bulk edit','X40Edit','list')+b('Add task','add','plus','primary'):b('Import support CSV','workpapers','file')+b('Import trial balance','import','upload','primary'))
 }
 function planAction(a,i,x){
  const m=month(),who=db.actor,t=findTask(m,i);

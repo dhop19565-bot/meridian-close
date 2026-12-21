@@ -18,8 +18,8 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 |---|---|---|---|---|
 | 1 | Review notes that block approval | Yes | Yes | Built |
 | 2 | Lock a finished month, with close analytics | Yes | Yes | Built |
-| 3 | Import a checklist from CSV or Excel, bulk edits | Yes | Yes | Next |
-| 4 | Match transactions between any two sources | Cash | Yes | To do (bank only today) |
+| 3 | Import a checklist from CSV or Excel, bulk edits | Yes | Yes | Built |
+| 4 | Match transactions between any two sources | Cash | Yes | Next (bank only today) |
 | 5 | Information requests with due dates and files | No | Yes | To do |
 | 6 | More than one reviewer | Yes | Yes | To do |
 | 7 | Notifications by Slack, Teams or email | Yes | Yes | To do |
