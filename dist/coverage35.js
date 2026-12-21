@@ -13,7 +13,7 @@ const map35=[
  ['Invoice review','Local','Extract service dates, review proposed deferrals and update schedules. Scanned image OCR is unavailable.','nav:6'],
  ['Fixed assets','Partial','Cost, depreciation and disposal calculations. No revaluation history or book and tax ledgers.','deskGo:X28'],
  ['Lease accounting','Partial','Level monthly payments in arrears and a discounted liability. No changes of terms or indexed rents.','deskGo:X35L'],
- ['Intercompany','Partial','Reciprocal and split matches, draft counter-entries and selected GBP eliminations. Foreign currency balances can be revalued. No translation of company books or full consolidation.','deskGo:X32'],
+ ['Intercompany','Partial','Reciprocal and split matches, draft counter-entries and selected GBP eliminations. Foreign currency balances can be revalued. A group trial balance translates foreign companies and applies typed eliminations. No minority interests or acquisition accounting.','deskGo:X32'],
  ['Treasury','Partial','Interest and valuation movements from supplied values. No pricing feed.','deskGo:X29'],
  ['Reporting','Partial','Filter by dimensions, calculate two account groups, compare budgets and export Excel. No live spreadsheet add-in.','deskGo:X33'],
  ['Allocations','Partial','Reviewed weighted cost splits. Source tagging and accounting entries remain manual.','deskGo:X35S'],

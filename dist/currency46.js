@@ -28,7 +28,7 @@ function body46(){
  ${need.length?`<p class="warn">No ${fmt(db.period,true)} rate for ${esc(need.join(', '))}.</p>`:''}
  ${due.length?`<div class="pair intro9"><p>${due.length} balance${due.length>1?'s':''} from ${fmt(previous10(db.period),true)} not set up this month.</p>${btn15('Bring forward','X46Repeat','refresh')}</div>`:''}
  <div class="surface">${rows.length?table11(['Account','#Balance','#Rate','#In sterling','#Ledger','#Revaluation',''],rows.map(r=>{const x=value46(r),j=journal46(r);return `<tr><td>${esc(r.a)}<small>${esc(entities[r.e])}${j?' · Journal '+state36(j).toLowerCase():''}</small></td>${[show46(r.v,r.ccy),text46(x.rate),gbp(x.value),gbp(x.gl),gbp(x.move)].map(v=>num11(esc(v))).join('')}<td>${btn15('Open','X46Open:'+r.uid,'right','link')}</td></tr>`}).join('')):'<div class="empty">No currency balances this month.</div>'}</div>
- <p class="endline">Rates are sterling for one unit. Ledger is the sterling balance on the account’s reconciliation. Company accounts kept in another currency, and translating them for the group, are not supported.</p>`
+ <p class="endline">Rates are sterling for one unit. Ledger is the sterling balance on the account’s reconciliation. Translate a whole company under Group trial balance.</p>`
 }
 function form46(r=null){
  show(r?'Currency balance':'Add currency balance',`<h2>${fmt(db.period,true)}</h2>${r?`<p>${esc(entities[r.e]+' · '+r.a+' · '+r.ccy)}</p>`:`${pick4('company46','Company',Object.fromEntries(scope16().map(e=>[e,entities[e]])),scope16()[0])}<div class="cols">${input('account46','GL account','')}${input('ccy46','Currency','EUR','maxlength="3"')}</div>`}
