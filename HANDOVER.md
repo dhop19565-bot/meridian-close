@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
 1. Review and merge `feature/rec-gl-sync` (reconciliation ledger balances from the imported GL).
-2. Enforce variance sign-off in the worker: `gl10.notes[*][0].review` (reviewer is not the author, reviewer is the signed-in person, reviewed notes cannot change). It is browser-side today.
+2. Review and merge `feature/server-variance-signoff` (stacked on 1).
 3. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`).
 4. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
 5. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
@@ -39,6 +39,14 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Worker-enforced variance sign-off, and two approval holes closed (Claude Code, branch feature/server-variance-signoff, stacked on feature/rec-gl-sync)
+
+- worker.cjs `reviewNotes`: explanations are append-only, saved under the signed-in name, and reviewed by someone else on the current extract.
+- Fixed: `reviewChanges` read the team list from the incoming save, so a signed-in editor could reorder it and approve as the reviewer. It now uses the stored list and refuses team changes.
+- Fixed: approved tasks could be deleted. Submitted work could be reassigned or edited in one save and approved in the next. All are now refused.
+- The app has no screen for editing the team of an existing workspace. If one is added, it needs its own audited worker endpoint.
+- Known limit: a reviewer can still approve a task that was never submitted (phase below 2) through a hand-crafted save.
 
 ### 2026-12-21: Reconciliation balances from the imported GL (Claude Code, branch feature/rec-gl-sync)
 

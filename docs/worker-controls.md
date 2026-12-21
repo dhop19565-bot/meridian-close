@@ -52,4 +52,12 @@ The same check covers Finance desk adjustment proposals (`adjust16`, approved in
 
 Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
 
+### Variance explanations
+
+Notes in `gl10.notes` are append-only. A save is refused when an explanation is added under another name (`not-author`) or already reviewed (`created-approved`), when a review is by its author (`self-approval`), under another name (`not-reviewer`), or not on the latest note and current GL extract (`stale-review`), and when a saved note or review is edited or removed (`history-changed`). Accepted reviews are audited as `variance reviewed`.
+
+### Identity and deletion
+
+Owners and reviewers are positions in the workspace team list, and the worker reads that list from its own stored copy. A signed-in save that changes the list is refused (`team-changed`). So is deleting an approved task (`deleted-after-approval`), changing the preparer or reviewer of a submitted task (`reassigned-in-review`), or changing a submitted adjustment or schedule without returning it (`edited-in-review`).
+
 Not covered yet: the Prepayments review items inside close tasks (`t.pp.items`) and custom app records (`studio`) are still browser-side. Without an access file (local demo mode), nothing is enforced.
