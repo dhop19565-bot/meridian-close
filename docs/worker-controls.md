@@ -55,7 +55,7 @@ Accepted decisions are audited as `adjustment approved`, `adjustment returned`, 
 ### Submitting close tasks
 
 - Only the preparer can submit a task (`not-preparer`, `no-identity`), and only a submitted task can be approved (`skipped-review`). The app's automatic submission still works: the task is set to auto, is not on hold, has evidence and its balances agree.
-- The reviewer cannot change the support amount or evidence of a task they review (`reviewer-evidence`). This includes the support CSV import, so the preparer or a third person must run it. Prepayment schedules and linked apps are exempt, because their own reviews restate the balance.
+- The reviewer cannot change the support amount or evidence of a task they review (`reviewer-evidence`). This includes the support CSV import, so the preparer or a third person must run it. Balances recalculated from a prepayment schedule or linked app are allowed.
 
 ### Variance explanations
 
@@ -65,4 +65,13 @@ Notes in `gl10.notes` are append-only. A save is refused when an explanation is 
 
 Owners and reviewers are positions in the workspace team list, and the worker reads that list from its own stored copy. A signed-in save that changes the list is refused (`team-changed`). So is deleting an approved task (`deleted-after-approval`), changing the preparer or reviewer of a submitted task (`reassigned-in-review`), or changing a submitted adjustment or schedule without returning it (`edited-in-review`).
 
-Not covered yet: the Prepayments review items inside close tasks (`t.pp.items`) and custom app records (`studio`) are still browser-side. Without an access file (local demo mode), nothing is enforced.
+### Prepayments, custom apps and workflow journals
+
+- **Prepayment lines** (`t.pp.items`): only the schedule's preparer confirms or excludes a line, under their own name (`not-preparer`, `not-author`). Reviewed lines cannot be removed or reset (`history-changed`). Two other routes are accepted: a Finance desk deferral approved in the same save, and a line carried forward unchanged from the month before.
+- **Custom app records**: the same rules as adjustments and schedules. Reopening is the preparer's.
+- **Workflow journals** (`studio.runs`): only the assigned reviewer decides, once. Approval needs the matching confirmed prepayment line (`unsupported`).
+- **Invoice findings**: handled once, by the assigned person, under their own name.
+- **Recalculated evidence**: a reviewer's save can change a reconciliation's support only when it equals what the prepayment schedule or linked app calculates.
+- Records and lines that appear twice are refused (`duplicate-id`).
+
+Not covered: dependencies, open reconciling items, bank matching groups, app designs and automation rules are checked in the browser only. Without an access file (local demo mode), nothing is enforced.

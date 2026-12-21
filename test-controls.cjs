@@ -80,7 +80,8 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   const reviewer=people[target.reviewer],other=people.find((n,i)=>i!==target.reviewer&&i!==target.owner);
   const accts=[{login:'rev',person:reviewer},{login:'oth',person:other},{login:'anon'}].map(a=>({...a,role:'editor',workspace:ws,passwordHash:hashPassword('approval-password-123456')}));
   const access=path.join(dir2,'access.json');fs.writeFileSync(access,JSON.stringify(accts));
-  const handler=createHandler(store,'<html><script id="local4" type="application/json">null</script></html>','localhost',{},{MERIDIAN_ACCESS_FILE:access});
+  const page0='<html><script id="local4" type="application/json">null</script></html>';
+  let handler=createHandler(store,page0,'localhost',{},{MERIDIAN_ACCESS_FILE:access});
   const auth=l=>'Basic '+Buffer.from(l+':approval-password-123456').toString('base64');
   async function req(login,method='GET',url='/',body=''){
    const res={writeHead(code){this.code=code},end(text){this.text=text}};
@@ -186,9 +187,79 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   await refused('rev',w=>{rec(w,'schedules27','sch-1').status='returned'},'not-preparer');
   assert.equal((await attempt('oth',w=>{rec(w,'schedules27','sch-1').status='returned'})).code,200);
   await refused('rev',w=>{rec(w,'schedules27','sch-1').status='submitted'},'not-preparer');
+
+  // Prepayment lines, custom app records, workflow journals and invoice findings, driven through the app's own functions
+  const P=w0.period,pt=tasks.find(t=>t.pp&&t.entity===0),PO=pt.owner,PR=pt.reviewer,third=people.findIndex((n,i)=>i!==PO&&i!==PR);
+  accts.push(...people.map((person,i)=>({login:'p'+i,person,role:'editor',workspace:ws,passwordHash:accts[0].passwordHash})));fs.writeFileSync(access,JSON.stringify(accts));
+  handler=createHandler(store,page0,'localhost',{},{MERIDIAN_ACCESS_FILE:access});
+  const as=(i,fn)=>attempt('p'+i,(w,ts)=>{w.actor=i;fn(w,ts)}),no=(i,fn,rule)=>refused('p'+i,(w,ts)=>{w.actor=i;fn(w,ts)},rule);
+  const good=async(i,fn,action)=>{const r=await as(i,fn);assert.equal(r.code,200,r.text);if(action)assert(store.auditRows(6).some(x=>x.action===action&&x.login==='p'+i),action)};
+  const ppt=w=>w.months[P].tasks.find(t=>t.id===pt.id),line=(w,uid)=>ppt(w).pp.items.find(x=>x.uid===uid);
+  const row=(id,vendor)=>w=>core.acceptExpense(w,core.fromLine(w,[w.companies[0],P,id,vendor,'INV-'+id,'V-'+id,'5300','6200','Insurance cover from 01/12/2026 to 31/01/2027'],'fixture'));
+  const book0=()=>core.decodeBook(store.read().data).spaces[0];
+  await good(third,w=>{const r=core.template6(w);r.enabled=true;w.studio.rules.forEach(x=>x.enabled=false);w.studio.rules.unshift(r);row('P-1','Fictional Insurance')(w);row('P-2','Second Insurer')(w)});
+  const run=book0().studio.runs.find(r=>r.waiting),uid=run.journal.uid,JR=run.journal.reviewer;
+  const uid2=book0().studio.runs.filter(r=>r.waiting).find(r=>r.id!==run.id).journal.uid;
+  const accept=(w,u,by)=>{Object.assign(line(w,u),{status:'accepted',reviewedBy:by});core.ppStamp(ppt(w),P,by)};
+  assert.equal(line(book0(),uid).status,'pending');
+  // Journal approval needs the confirmed line behind it
+  const decide=(w,by,result='Approved',id=run.id)=>{const r=w.studio.runs.find(x=>x.id===id);delete r.waiting;r.status=result;r.decision={by,at:'2026-12-21T00:00:00Z',result,reason:'x'}};
+  await no(JR,w=>decide(w,JR),'unsupported');
+  await no(PR,w=>accept(w,uid,PR),'not-preparer');
+  await no(PO,w=>accept(w,uid,PR),'not-author');
+  await no(PO,w=>{ppt(w).pp.items=ppt(w).pp.items.filter(x=>x.uid!==uid)},'history-changed');
+  await good(PO,w=>accept(w,uid,PO),'prepayment confirmed');
+  await no(PR,w=>{line(w,uid).net++;core.ppStamp(ppt(w),P,PR)},'not-preparer');
+  await no(PR,w=>{ppt(w).source+=100},'reviewer-evidence');
+  await no(PO,w=>{line(w,uid).status='pending'},'history-changed');
+  await no(PO,w=>{ppt(w).pp.items.push(structuredClone(line(w,uid)))},'duplicate-id');
+  const outsider=people.findIndex((n,i)=>i!==JR);
+  await no(outsider,w=>decide(w,JR),'not-reviewer');
+  await no(outsider,w=>{delete w.studio.runs.find(x=>x.id===run.id).waiting},'skipped-review');
+  await no(JR,w=>{const r=w.studio.runs.find(x=>x.id===run.id);r.journal.value++;decide(w,JR)},'history-changed');
+  await good(JR,w=>core.decide6(w,run.id,true,'Checked'),'workflow journal approved');
+  await no(JR,w=>{w.studio.runs.find(x=>x.id===run.id).status='Returned'},'history-changed');
+  await no(JR,w=>{w.studio.runs=w.studio.runs.filter(x=>x.id!==run.id)},'history-changed');
+  // Findings are handled by their assigned person
+  const f=book0().studio.findings.find(x=>!x.decision&&x.uid===uid2);assert(f,'fixture raises a finding');
+  await no(people.findIndex((n,i)=>i!==f.agent.owner),(w)=>{const x=w.studio.findings.find(x=>x.id===f.id);x.decision={action:'Dismissed',by:w.actor,reason:'x'}},'not-preparer');
+  await good(f.agent.owner,w=>core.decide7(w,f.id,'Dismissed','Fictional reason'),'finding dismissed');
+  // Rolling forward carries accepted lines unchanged; anyone may roll, nobody may alter them on the way
+  const next='2027-01',carry=(w,edit)=>{const t=structuredClone(ppt(w));Object.assign(t,{phase:0,pp:{items:t.pp.items.filter(x=>x.status==='accepted'&&x.end>=next+'-01'),versions:[]}});edit?.(t.pp.items[0]);core.ppStamp(t,next,'Meridian');w.months[next]={tasks:[t],history:[]}};
+  await no(third,w=>carry(w,x=>{x.net++}),'not-preparer');
+  await good(third,w=>carry(w));
+  // An approved Finance desk deferral adds its own line, and only with the approval
+  const base=line(book0(),uid),dfr={...adj,uid:'adj-3',id:'pp-3',kind:'Prepayment',e:0,p:P,vendor:'Third Insurer',invoice:'INV-D3',voucher:'V-D3',expense:base.expense,net:base.net,start:base.start,end:base.end,posted:P,owner:PO,reviewer:PR,status:'submitted'};
+  const defer=(w,edit)=>{const r=rec(w,'adjust16','adj-3'),x={...structuredClone(r),status:'accepted',reviewedBy:PR,desk17:true};edit?.(x);ppt(w).pp.items.push(x);core.ppStamp(ppt(w),P,PR);return r};
+  await good(PO,w=>{w.adjust16.push(dfr)});
+  await no(PR,w=>{defer(w)},'not-preparer');
+  await no(PR,w=>{defer(w,x=>{x.net*=2}).status='approved'},'not-preparer');
+  await good(PR,w=>{defer(w).status='approved'},'adjustment approved');
+  // Custom app records follow the same submit, review and reopen rules
+  let pg=core.schema8(w0,'accrual');assert(pg.review);
+  await good(third,w=>{w.studio.pages.push(structuredClone(pg))});
+  const app=w=>w.studio.pages.find(x=>x.id===pg.id),AO=pg.owner,AR=pg.reviewer;
+  const vals=Object.fromEntries(pg.columns.map(c=>[c.key,c.type==='money'?'100.00':c.type==='date'?P+'-05':c.type==='choice'?c.choices[0]:c.type==='number'?'1':'Fictional']));
+  await no(AR,w=>{w.actor=AO;core.store8(w,app(w),'',0,vals,true)},'not-preparer');
+  await good(AO,w=>{core.store8(w,app(w),'',0,vals,true)});
+  const r8=w=>app(w).rows[0];
+  await no(AO,w=>{r8(w).status='approved'},'not-reviewer');
+  await no(AR,w=>{r8(w).status='approved';r8(w).values={...r8(w).values,[pg.columns[0].key]:'Changed'}},'edited-on-approval');
+  await good(AR,w=>core.decide8(w,app(w),r8(w),'approve'),'app record approved');
+  await no(AO,w=>{r8(w).values={...r8(w).values,[pg.columns[0].key]:'Changed'}},'edited-after-approval');
+  await no(AO,w=>{app(w).rows=[]},'deleted-after-approval');
+  await no(AR,w=>{r8(w).status='draft'},'not-preparer');
+  await good(AO,w=>core.decide8(w,app(w),r8(w),'reopen','Fictional reason'),'app record reopened');
+  // Approving a record restates the reconciliation linked to it, even when the same person reviews both. A typed balance is still refused.
+  const LT={...plain,id:994,code:'9994',entity:0,owner:AO,reviewer:AR,gl:10000,source:null,proof:'',link9:{app:pg.id,field:pg.metric,sign:1},pending9:true};
+  await good(AO,w=>{ppt(w)&&w.months[P].tasks.push(LT);core.store8(w,app(w),r8(w).id,0,vals,true)});
+  const lt=w=>one(w.months[P].tasks,994);
+  await no(AR,w=>{core.decide8(w,app(w),r8(w),'approve');lt(w).source+=1},'reviewer-evidence');
+  await good(AR,w=>core.decide8(w,app(w),r8(w),'approve'),'app record approved');
+  assert.equal(lt(book0()).source,Math.round(Number(r8(book0()).values[pg.metric])*100));
   assert(store.auditVerify().ok);
   store.close()
  }finally{fs.rmSync(dir2,{recursive:true,force:true})}
- console.log('Server-side sign-off (close tasks, adjustments, schedules, variance explanations, exports): reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
+ console.log('Server-side sign-off (close tasks, prepayment lines, app records, workflow journals, findings, adjustments, schedules, variance explanations, exports): reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
  console.log('Worker controls: scrypt passwords, sign-in audit, lockout, save audit with content hash, append-only triggers and hash-chain tamper detection passed.')
 })().catch(e=>{console.error(e);process.exit(1)});
