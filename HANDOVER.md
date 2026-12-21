@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: notifications by Slack, Teams or email from the worker. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: a controls library with testing. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Slack and Teams notifications (Claude Code, branch feature/notifications)
+
+- notify.cjs, called once per worker cycle. It compares the saved workspace with the copy from the last cycle, so it needs no hook in the save path. Off unless `notify` is in config.json and `MERIDIAN_NOTIFY_WEBHOOK` is set. Setup and limits are in docs/notifications.md.
+- Amounts, evidence and note text are never sent. Names are escaped for each service.
+- Not tried against a real Slack or Teams channel.
+- Tests: test-notifications.cjs.
 
 ### 2026-12-21: Second reviewer (Claude Code, branch feature/second-reviewer)
 

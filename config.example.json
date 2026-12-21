@@ -1,6 +1,13 @@
 {
   "workspace": "Replace with the workspace ID from Connections",
   "intervalSeconds": 60,
+  "notify": {
+    "kind": "slack",
+    "hour": 9,
+    "events": true,
+    "digest": true,
+    "mentions": {}
+  },
   "dynamics": {
     "base": "https://example.operations.dynamics.com",
     "tenant": "REPLACE-TENANT-ID",
