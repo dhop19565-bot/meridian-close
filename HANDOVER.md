@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: foreign currency balances. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gaps: rows marked To do in docs/parity.md. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Foreign currency balances (Claude Code, branch feature/currency-balances)
+
+- Finance desk > Currency (dist/currency46.js). Month-end rates with a source (`db.rates46`), balances in their own currency (`db.fx46`), the revaluation against the sterling ledger, a draft journal, and support for the reconciliation.
+- Rates are whole millionths and conversion is exact integer arithmetic, rounded half away from zero.
+- Everything else is still sterling. Company books in another currency and group translation are not built.
+- Tests: test-currency.cjs.
 
 ### 2026-12-21: Accepted differences (Claude Code, branch feature/accepted-differences)
 
