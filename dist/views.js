@@ -127,7 +127,7 @@ async function checkWork(){
 
 
 function bindSpace(index){
- book.active=index;db=book.spaces[index];team=db.people;entities=db.companies;db.actor=me4()??db.actor;
+ book.active=index;db=book.spaces[index];team=db.people;agentTeam=db.agents50||[];entities=db.companies;db.actor=me4()??db.actor;
 }
 function resetPlan(){
  ppTab=0;ppCompany=0;
