@@ -86,6 +86,8 @@ function fileOut(name,data,type){
 }
 async function exportSnapshot(){
  const captured=structuredClone(db);
+ // A snapshot has to work without the worker, so it carries the ledger lines themselves.
+ for(const g of Object.values(captured.gl10?.data||{})){delete g.store;delete g.sha256}
  const attachments=await snapshotFiles(captured);
  const html=document.documentElement.cloneNode(true);
  html.querySelector('#local4').textContent='null';html.querySelector('#shell').replaceChildren();html.querySelector('#panel').replaceChildren();

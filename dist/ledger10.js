@@ -36,9 +36,10 @@ function money10(raw){
  if(s.includes(',')&&!/^[+-]?\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(s))throw Error('Check thousands separators and decimal places.');
  return pennies(s.replaceAll(',',''))
 }
-function grid10(input){
+const maxGL10=200000;
+function grid10(input,max=25000){
  const rows=input.map(r=>Array.from(r,x=>String(x??'').trim())).filter(r=>r.some(Boolean));
- if(rows.length<2||rows.length>25001||rows[0].length>150)throw Error('Use a header row and 1–25,000 lines, with up to 150 columns.');
+ if(rows.length<2||rows.length>max+1||rows[0].length>150)throw Error('Use a header row and 1–'+max.toLocaleString('en-GB')+' lines, with up to 150 columns.');
  const header=rows.shift();
  if(rows.some(r=>r.length>header.length&&r.slice(header.length).some(Boolean)))throw Error('Some rows are wider than the header. Check the CSV separator and quotes.');
  return {header,rows}
@@ -136,7 +137,7 @@ function apply10(w,stage){
  const gl=w.gl10??={rev:0,data:{},imports:[]};
  if(stage.layout)gl.layouts=[stage.layout,...(gl.layouts||[]).filter(l=>JSON.stringify(l.header)!==JSON.stringify(stage.layout.header))].slice(0,8);
  const id=++gl.rev,at=new Date().toISOString();
- for(const {key,e,p,rows} of batches)gl.data[key]={id,e,p,rows};
+ for(const {key,e,p,rows,store,sha256} of batches)gl.data[key]={id,e,p,rows,...(store&&{store,sha256})};
  gl.imports.unshift({id,at,who:w.actor,name:stage.name,groups:batches.map(({e,p,prior,dr,cr,rows})=>({e,p,prior,dr,cr,count:rows.length}))});
  replace12(w,batches);
  note(w.months[w.period],null,w.actor,'GL import '+id+' · '+stage.name+' · '+batches.reduce((n,g)=>n+g.rows.length,0)+' lines')

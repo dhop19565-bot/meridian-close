@@ -95,9 +95,11 @@ async function simulatedAI(){
 async function signIn(){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'meridian-agent-')),pw='a-long-test-password',server=http.createServer();
  try{
-  const store=database(dir),{w}=setup(ledger('LKUK',P),structuredClone(statement)),ws=w.studio.id;w.actor=0;
+  let store=database(dir);const {w}=setup(ledger('LKUK',P),structuredClone(statement)),ws=w.studio.id;w.actor=0;
   const other=structuredClone(w.months[P].tasks[0]);Object.assign(other,{id:99,code:0,name:'Other',owner:0,phase:2,proof:'x'});w.months[P].tasks.push(other);
   assert(store.save(core.encodeBook({active:0,spaces:[w]}),store.read().version));
+  // Opening the store again moves the ledger into its own file, which is how the agent finds it in use.
+  store.close();store=database(dir);assert.deepEqual(Object.values(core.decodeBook(store.read().data).spaces[0].gl10.data).map(g=>[!!g.store,g.rows]),[[true,undefined]]);
   const users=[['bank','agent','Bank rec agent'],['maya','editor',w.people[1]],['sly','editor','Bank rec agent'],['ghost','agent','Nobody']].map(([login,role,person])=>({login,role,person,workspace:ws,passwordHash:hashPassword(pw)}));
   const access=path.join(dir,'access.json');fs.writeFileSync(access,JSON.stringify(users));
   const env={MERIDIAN_ACCESS_FILE:access,OPENAI_API_KEY:'secret-key',OPENAI_MODEL:'m'},asked=[];let answer=()=>({ok:false,status:500});
@@ -118,7 +120,7 @@ async function signIn(){
   await no('bank',(w,m)=>{const t=m.tasks[0];Object.assign(t,{source:w.bank31[0].closing,proof:'x',phase:2,items26:[{date:P+'-30',reason:'Plug',v:t.gl-w.bank31[0].closing,by:me}]})},/not what the bank matches give/);
   await no('bank',w=>{w.bank31[0].groups.push({id:'g',b:[0],g:[1],by:me})},/does not agree to the ledger/);
   await no('bank',w=>{w.bank31[0].groups.push({id:'g',b:[0],g:[0],by:1})},/own name/);
-  for(const edit of [(w,m)=>{m.tasks[0].gl+=1},w=>{w.bank31[0].closing=1},w=>{w.bank31[0].bank[0].v=1},(w,m)=>{m.tasks[0].reviewer=2},(w,m)=>{m.tasks[0].name='x'},(w,m)=>{m.tasks[1].desc='x'},(w,m)=>{m.tasks[1].phase=3},(w,m)=>{m.tasks[0].phase=3},w=>{w.gl10.data['0/'+P].rows.pop()},w=>{(w.adjust16??=[]).push({uid:'a',owner:me,reviewer:1,status:'draft'})},w=>{w.lead=me},w=>{w.agents50=[]},w=>{w.people.push('Friend')},(w,m)=>{m.history.unshift({id:1,who:1,msg:'Approved',at:'x'})},(w,m)=>{m.tasks.pop()},w=>{w.anything=1}])await no('bank',edit,/./);
+  for(const edit of [(w,m)=>{m.tasks[0].gl+=1},w=>{w.bank31[0].closing=1},w=>{w.bank31[0].bank[0].v=1},(w,m)=>{m.tasks[0].reviewer=2},(w,m)=>{m.tasks[0].name='x'},(w,m)=>{m.tasks[1].desc='x'},(w,m)=>{m.tasks[1].phase=3},(w,m)=>{m.tasks[0].phase=3},w=>{w.gl10.data['0/'+P].store=crypto.randomUUID()},w=>{delete w.gl10.data['0/'+P].store},w=>{w.gl10.data={}},w=>{(w.adjust16??=[]).push({uid:'a',owner:me,reviewer:1,status:'draft'})},w=>{w.lead=me},w=>{w.agents50=[]},w=>{w.people.push('Friend')},(w,m)=>{m.history.unshift({id:1,who:1,msg:'Approved',at:'x'})},(w,m)=>{m.tasks.pop()},w=>{w.anything=1}])await no('bank',edit,/./);
   await no('sly',(w,m)=>{m.tasks[1].desc='x'},only);await no('ghost',(w,m)=>{m.tasks[1].desc='x'},/not on the team/);
   assert.equal((await save('bank',()=>{},'/draft')).code,403);assert.equal((await save('bank',()=>{},'/ledger')).code,403);
   // Its own run, over HTTP

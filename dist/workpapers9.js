@@ -179,7 +179,7 @@ async function commit9(d){
   }
   draft9=null;persist();render();open9(d.t.id);
   if(active14())poll14(watch14).catch(error);
-  toast(temporary?'Storage unavailable · this session only':d.t.phase===2?'Balance linked · sent for review':'Workpaper linked')
+  toast(temporary?failure4||'Storage unavailable · this session only':d.t.phase===2?'Balance linked · sent for review':'Workpaper linked')
  }finally{d.busy=false}
 }
 function change9(id,el){

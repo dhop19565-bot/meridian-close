@@ -53,7 +53,7 @@ function persist(){
  }catch{temporary=true}
 }
 function toast(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').style.display='block';timer=setTimeout(()=>$('#toast').style.display='none',3400)}
-function finish(msg){persist();panel.close();render();toast(temporary?'Storage unavailable · this session only':msg)}
+function finish(msg){persist();panel.close();render();toast(temporary?failure4||'Storage unavailable · this session only':msg)}
 function clearFilters(){filter9=0;resetPlan();tab=0;q='';filter=assigned=-1;collapsed.clear()}
 const scoped=()=>month().tasks.filter(t=>(entity<0||t.entity===entity)&&(page!==1||t.code));
 const late=t=>t.phase!==3&&t.due<today();
@@ -79,7 +79,7 @@ function render(){
  <div class="foot">${b('Import trial balance','import','upload')}${b('Roll forward','roll','refresh')}${b('Workspace settings','settings','grid')}${b('How it works','help','info')}<div>${ic('lock')} ${service4?'Local worker':'Browser storage'}</div>${service4?.access?b('Sign out '+service4.access.login,'signOut','lock'):''}</div></aside>
  <main><header><div class="flex"><button class="plain" data-do="menu" id="menu" aria-label="Open menu">${ic('menu')}</button><select id="company7" aria-label="Filter by entity">${opt(-1,'All entities',entity)+options(entities,entity)}</select><span class="slash">/</span>${ic('calendar')}<select id="period" aria-label="Close period">${Object.keys(db.months).sort().reverse().map(p=>opt(p,fmt(p,true),db.period)).join('')}${opt('+','Roll forward…')}</select></div>
  <div class="flex"><button class="find7" data-do="h7Search" aria-label="Search Meridian">${ic('search')}<span>Search</span></button>${me4()===null?'<small class="crumb">Demo profile</small>':''}<div class="person">${avatar(db.actor)}${me4()===null?`<select id="actor" aria-label="Demo profile">${options(team,db.actor)}</select>`:`<span>${esc(team[db.actor])}</span>`}</div></div></header>
- <div class="content">${service4?.access?.role==='viewer'?'<div class="warn">Viewer · Local changes are temporary. Server saves are disabled.</div>':''}${expired4?'<div class="warn">Your session ended. '+(queued4?'Your last changes are not saved yet. ':'')+'<a href="/" target="_blank" rel="noopener">Sign in again in a new tab</a>, then come back here to carry on.</div>':''}${temporary?'<div class="warn">Unsaved changes. Export a snapshot before you reload.</div>':''}
+ <div class="content">${service4?.access?.role==='viewer'?'<div class="warn">Viewer · Local changes are temporary. Server saves are disabled.</div>':''}${failure4?'<div class="warn" role="alert">'+esc(failure4)+'</div>':''}${expired4?'<div class="warn">Your session ended. '+(queued4?'Your last changes are not saved yet. ':'')+'<a href="/" target="_blank" rel="noopener">Sign in again in a new tab</a>, then come back here to carry on.</div>':''}${temporary?'<div class="warn">Unsaved changes. Export a snapshot before you reload.</div>':''}
  <div class="heading"><div><h1>${page===8?esc(selectedPage()?.name):page===7&&view4===4?'Journal reviews':pages[page]}</h1><p>${page===6?esc(entities[ppEntity()]):entity<0?'All entities':esc(entities[entity])} · ${fmt(db.period,true)} · ${esc(db.label)}</p></div>
  <div class="tools">${header7()}</div></div>
  ${page===14?desk16():page===13?analysis11():page===12?workView9():page===11?apps8():page===9?overview7():page===10?invoices7():page>=7?studioView():page===6?prepayView():page===3?workView():page===4?calendarView():page===5?alertViewBody():page===2?'<div class="surface history">'+historyList()+'</div>':`<div class="stats"><div class="stat"><div class="ring" style="--v:${pct}%"><strong>${pct}%</strong></div><div><span>Approved</span><b>${done}</b> <small>of ${all.length}</small></div></div>
@@ -368,9 +368,12 @@ document.addEventListener('input',e=>{
   $('#difference').textContent=gbp(n);$('#difference').classList.toggle('late',!!n)
  }
 });
-render();
-remember39();
-watch4();
+// Ledger lines are fetched before the first screen, so no check ever runs on a ledger that is still loading.
+function start10(){render();remember39();watch4()}
+if(unread10(book).length){
+ $('#shell').innerHTML='<main><p class="intro9" role="status">Loading ledgers…</p></main>';
+ fill10(book).then(start10,e=>{$('#shell').innerHTML='<main><p class="warn" role="alert">The ledgers could not be loaded, so nothing is shown. '+esc(e.message)+' Reload to try again.</p></main>'})
+}else start10();
 if(typeof window!=='undefined'&&!service4)window.setInterval(()=>{
  if(!panel.open&&sweep4(db,db.period).length){persist();render()}
 },60000);

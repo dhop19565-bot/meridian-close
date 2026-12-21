@@ -1,7 +1,7 @@
 
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http=require('node:http'),{randomUUID}=require('node:crypto');
-const {DatabaseSync}=require('node:sqlite');
+const {DatabaseSync}=require('node:sqlite'),{gzipSync,gunzipSync}=require('node:zlib');
 const root=__dirname;
 const {engine,reviewAgent,isAgent,runBank,askOpenAI,hasAI,cleanLines}=require('./agents.cjs');
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
@@ -67,6 +67,29 @@ async function d365(cfg,env,transport=fetch,period=null){
   return [keys.map(k=>labels[k]),...lines]
  }
  return lines
+}
+// Ledger lines are kept as stored files, one per company month, and the workspace holds only their IDs (dist/ledger-ui10.js writes them).
+// openLedgers reads them back when something on the server needs the lines. Each is read once, on first use, and is never saved into the workspace.
+function openLedgers(w,getFile){
+ for(const g of Object.values(w?.gl10?.data||{}))if(g.store&&!g.rows){
+  let rows;
+  Object.defineProperty(g,'rows',{configurable:true,enumerable:false,get(){
+   if(!rows){const f=getFile(g.store);if(!f||f.workspace!==w.studio?.id||sha256(f.data)!==g.sha256)throw Error('A stored ledger is missing or damaged.');rows=JSON.parse(gunzipSync(f.data))}
+   return rows
+  }})
+ }
+ return w
+}
+// Moves ledgers saved inside the workspace by earlier versions into files, once.
+function moveLedgers(store){
+ const {version,data}=store.read();if(!data.includes('"gl10"'))return;
+ const book=core.decodeBook(data);let moved=0;
+ for(const w of book.spaces)for(const [k,g] of Object.entries(w.gl10?.data||{}))if(g.rows?.length&&!g.store&&w.studio?.id){
+  const file=gzipSync(JSON.stringify(g.rows)),id=randomUUID(),hash=sha256(file);
+  if(!store.putFile({id,workspace:w.studio.id,name:'Ledger '+(w.companies[g.e]||k)+' '+g.p+'.json.gz',size:file.length,sha256:hash,at:new Date().toISOString(),data:file}))throw Error('A ledger could not be stored.');
+  g.store=id;g.sha256=hash;moved++
+ }
+ if(moved&&store.save(core.encodeBook(book),version))store.audit('ledgers moved to files',{count:moved})
 }
 function database(dir){
  fs.mkdirSync(dir,{recursive:true,mode:0o700});
@@ -142,15 +165,17 @@ function database(dir){
   }
   return {ok:true,count}
  };
- return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,putFile,getFile,fileInfo,audit,auditRows,auditVerify,close:()=>sql.close()}
+ const store={read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,putFile,getFile,fileInfo,audit,auditRows,auditVerify,close:()=>sql.close()};
+ moveLedgers(store);
+ return store
 }
 /*
  Server-side sign-off rules for close tasks (month tasks: owner = preparer, reviewer, phase 3 = approved).
  Compares the stored workspace with the one being saved and returns accepted approvals and violations.
  person: the team member the signed-in login is bound to (access file "person"), or null.
- fileInfo: looks up a stored supporting file's workspace and SHA-256 by ID.
+ fileInfo: looks up a stored supporting file's workspace and SHA-256 by ID. getFile: the whole file, for ledgers.
 */
-function reviewChanges(before,after,person,fileInfo=()=>null,role='editor'){
+function reviewChanges(before,after,person,fileInfo=()=>null,role='editor',getFile=()=>null){
  const approvals=[],violations=[];
  // Identity comes from the stored team list. Owners and reviewers are positions in it, so a save that edits it could change who they are.
  const people=before?.people||[],me=people.indexOf(person);
@@ -230,7 +255,7 @@ function reviewChanges(before,after,person,fileInfo=()=>null,role='editor'){
   for(const r of after[k]||[])if(['reviewer','reviewer2'].some(q=>isAgent(before,r[q]??-1)&&had.get(r.uid)?.[q]!==r[q]))violations.push({record:k,uid:r.uid,rule:'agent-reviewer',message:'An agent cannot review. Choose a person.'})
  }
  if(role==='agent'&&!isAgent(before,me))violations.push({rule:'agent-unknown',message:'This agent is not on the team. Add it with --add-agent.'});
- else if(isAgent(before,me)){approvals.length=0;reviewAgent(before,after,me,approvals,violations)}
+ else if(isAgent(before,me)){approvals.length=0;reviewAgent(before,after,me,approvals,violations,w=>openLedgers(w,getFile))}
  return {approvals,violations}
 }
 // Locked months: nothing in them changes. Only the close lead locks, unlocks (latest first, with a reason) or hands over the lead role.
@@ -283,6 +308,12 @@ function storedFile(w,f,fileInfo){
 }
 // A newly attached file must be one the server holds, with the same fingerprint. References saved before files were stored here are left alone.
 function reviewFiles(before,after,fileInfo,violations){
+ for(const [k,g] of Object.entries(after.gl10?.data||{})){
+  const was=before?.gl10?.data?.[k];
+  if(g.store&&(was?.store!==g.store||was.sha256!==g.sha256)&&!storedFile(after,{id:g.store,sha256:g.sha256},fileInfo))violations.push({record:'ledger',uid:k,rule:'file-missing',message:'The ledger for '+(after.companies?.[g.e]||k)+' '+g.p+' is not stored on the server. Import it again.'});
+  // A ledger that has been stored cannot be saved back without its file, which would lose the lines.
+  else if(!g.store&&!Array.isArray(g.rows))violations.push({record:'ledger',uid:k,rule:'file-missing',message:'The ledger for '+(after.companies?.[g.e]||k)+' '+g.p+' has no lines. Reload and import it again.'})
+ }
  const key=f=>JSON.stringify([f.id,f.sha256??null,f.name]),known=new Set(fileRefs(before).map(key));
  for(const f of fileRefs(after)){
   if(known.has(key(f)))continue;
@@ -648,8 +679,9 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     if(req.url!=='/version'&&!(req.url==='/state'&&req.method==='GET'))current.seen=now();
     access={login:who.login,workspace:who.workspace,role:who.role,person:typeof who.person==='string'?who.person:null,...(who.role==='agent'&&{ai:hasAI(env)})};
     if(access.role==='viewer'&&req.method!=='GET'){log('write refused',{login:who.login,workspace:who.workspace,path:req.url.slice(0,40),reason:'viewer'});return send(403)}
-    // An agent can read and save its workspace. The other routes reach files, the ERP and AI services, which it does not need.
-    if(access.role==='agent'&&!['/','/state','/version','/bank-ai'].includes(req.url)){log('agent refused',{login:who.login,workspace:who.workspace,rule:'agent-route',path:req.url.slice(0,40)});return send(403)}
+    // An agent can read and save its workspace, and read its ledgers. The other routes reach files, the ERP and AI services, which it does not need.
+    const ledger=id=>core.decodeBook(store.read().data).spaces.some(w=>w.studio?.id===access.workspace&&Object.values(w.gl10?.data||{}).some(g=>g.store===id));
+    if(access.role==='agent'&&!['/','/state','/version','/bank-ai'].includes(req.url)&&!(req.method==='GET'&&req.url.startsWith('/files/')&&ledger(req.url.slice(7)))){log('agent refused',{login:who.login,workspace:who.workspace,rule:'agent-route',path:req.url.slice(0,40)});return send(403)}
    }
    const scoped=()=>{
     const snap=store.read();if(!access)return snap;
@@ -738,13 +770,16 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     const data=Buffer.concat(chunks).toString('utf8'),version=Number(req.headers['if-match']);
     const state=core.decodeBook(data);
     if(!state?.spaces?.[state.active]?.months)return send(400);
+    // Checked before the review rules: against a newer copy, someone else's work would look like a change made here.
+    const conflict=()=>{log('save conflict',{login:access?.login,workspace:access?.workspace,version});return send(409)};
+    if(store.read().version!==version)return conflict();
     let updated=data,approved=[];
     if(access){
      if(state.spaces.length!==1||state.active!==0||state.spaces[0].studio?.id!==access.workspace){log('save refused',{login:access.login,workspace:access.workspace,reason:'outside workspace'});return send(403)}
      const full=core.decodeBook(store.read().data);
      const idx=full.spaces.findIndex(w=>w.studio?.id===access.workspace);
      if(idx<0)return send(403);
-     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person,store.fileInfo,access.role);
+     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person,store.fileInfo,access.role,store.getFile);
      if(review.violations.length){
       for(const v of review.violations.slice(0,20))log(access.role==='agent'?'agent refused':'approval refused',{login:access.login,workspace:access.workspace,...v});
       return send(403,{reason:review.violations.slice(0,5).map(v=>v.message).join(' ')})
@@ -752,7 +787,7 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
      approved=review.approvals;
      full.spaces[idx]=state.spaces[0];updated=core.encodeBook(full)
     }
-    if(!store.save(updated,version)){log('save conflict',{login:access?.login,workspace:access?.workspace,version});return send(409)}
+    if(!store.save(updated,version))return conflict();
     for(const {action,...a} of approved)log(action||'task approved',{login:access.login,workspace:access.workspace,...a});
     log('state saved',{login:access?.login,workspace:access?.workspace??state.spaces[state.active]?.studio?.id??null,version:version+1,bytes:Buffer.byteLength(updated),sha256:sha256(updated)});
     return send(200,{version:version+1})
@@ -874,7 +909,7 @@ function mcp35(dir,spaceId){
   const snap=sql.prepare('SELECT version,data FROM state WHERE id=1').get();
   const matches=core.decodeBook(snap.data).spaces.filter(w=>w.studio?.id===spaceId);
   if(matches.length!==1)throw Error('Unknown workspace');
-  const w=matches[0],period=w.period,tasks=w.months[period].tasks;
+  const w=openLedgers(matches[0],id=>sql.prepare('SELECT * FROM files WHERE id=?').get(id)),period=w.period,tasks=w.months[period].tasks;
   const companies=w.companies.map((company,e)=>{
    const scoped=tasks.filter(t=>t.entity===e),open=scoped.filter(t=>t.phase!==3);
    if(name==='close_overview')return {company,tasks:scoped.length,outstanding:open.length};
