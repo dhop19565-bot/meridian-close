@@ -239,6 +239,7 @@ function action(cmd){
   const applied=excelChoice?.applied;
   if(applied&&applied.proof===proof&&applied.value!==source)throw Error('The figure has changed since you read it from Excel. Update the evidence reference or preview the cell again.');
   if(a==='submit'&&t.pending9)throw Error('Resolve all linked app records before sign-off.');
+  if(a==='submit'&&stale31(t))throw Error('Bank matching changed. Update this reconciliation from Cash matching first.');
   if(a==='submit'&&ppPending(t))throw Error('Review outstanding invoices first.');
   const attached=applied&&applied.proof===proof&&applied.value===source;
   if(attached){
@@ -252,6 +253,7 @@ function action(cmd){
   if(t.phase===2){persist();render();task(t.id);$('.panelBody h2').insertAdjacentHTML('afterend','<p class="badge s3">Submitted · awaiting '+team[t.reviewer]+'</p>');return}
   return finish('Evidence saved')
  }
+ if(a==='approve'&&stale31(t))throw Error('Bank matching changed after submission. Return this reconciliation to the preparer.');
  if(a==='approve'||a==='start'){act(m,t,who,a);return finish(a==='approve'?'Approved · dependencies updated':'Task started')}
  if(a==='return'||a==='reopen')return show(a==='return'?'Request changes':'Reopen task','<h2>'+esc(t.name)+'</h2><p>Dependent sign-offs will reopen if necessary.</p>'+area('reason','Reason')+b('Confirm','reason:'+a,'','primary'));
  if(a==='reason'){act(m,t,who,x,val('reason').trim());return finish('Returned to preparer')}

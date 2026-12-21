@@ -24,10 +24,10 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/server-submission`, then `feature/server-prepay-app-reviews` (stacked).
+1. Review and merge `feature/bank-rec-feed`.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
-   a. Done: sign-off with explained differences (branch `feature/rec-explained-signoff`, stacked on `feature/server-prepay-app-reviews`).
-   b. Feed Cash matching (bank31) into the bank reconciliation: statement balance as support, unmatched lines as open items.
+   a. Done: sign-off with explained differences (PR 14).
+   b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
    c. Feed fixed asset, lease and bill schedules (schedules27) into their reconciliations.
    d. Create missing reconciliations from a trial balance import, so new balance sheet accounts are not missed.
 3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
@@ -42,6 +42,14 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Cash matching feeds the bank reconciliation (Claude Code, branch feature/bank-rec-feed)
+
+- PRs 12, 13 and 14 merged to main with Darcy's approval.
+- bank31.js `feed31`: the preparer enters the statement's closing balance, which becomes support. Unmatched ledger lines add to the open items and unmatched bank lines subtract. Rerunning rebuilds its own items (`from31`) and keeps typed ones.
+- Items brought forward clear when exactly one unmatched line this month has the opposite effect. Ambiguous amounts are left for the preparer.
+- `task.fed31` stores a stamp of the matching. If matches, statement or ledger change later, the task warns and submit/approve are blocked in the browser. The worker does not check this stamp.
+- test-bank-rec.cjs uses the fictional D365 fixtures: the planted £1,115.40 difference is fully explained by the two unposted bank lines. Also run in Chromium.
 
 ### 2026-12-21: Sign off reconciliations with explained differences (Claude Code, branch feature/rec-explained-signoff)
 

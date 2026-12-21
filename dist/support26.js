@@ -8,9 +8,9 @@ function stats26(t){
 }
 // Shown on the task to preparer and reviewer, so an explained difference is visible before approval.
 function itemsBox26(t){
- const items=openItems(t),left=unexplained(t);
- if(!items.length&&!gap(t))return '';
- return `${items.length?`<h3>Open items</h3>${items.map(r=>`<div class="pair log"><span>${esc(r.date)} · ${esc(r.reason)}</span><strong>${gbp(r.v)}</strong></div>`).join('')}`:''}
+ const items=openItems(t),left=unexplained(t),old=stale31(t);
+ if(!items.length&&!gap(t)&&!old)return '';
+ return `${old?`<p class="warn">Bank matching, the statement or the ledger changed after this reconciliation was updated. Update it again from Cash matching.</p>`:''}${items.length?`<h3>Open items</h3>${items.map(r=>`<div class="pair log"><span>${esc(r.date)} · ${esc(r.reason)}</span><strong>${gbp(r.v)}</strong></div>`).join('')}`:''}
  <div class="pair"><small>Unexplained</small><strong class="${left?'late':''}">${gbp(left)}</strong></div>
  ${explained(t)?'<p>These items explain the whole difference. Check each one before sign-off. They carry forward until cleared.</p>':''}
  ${btn15(items.length?'Manage open items':'Explain the difference','X26Show:'+t.id,'list','link')}`
