@@ -135,6 +135,32 @@ function database(dir){
  };
  return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,audit,auditRows,auditVerify,close:()=>sql.close()}
 }
+/*
+ Server-side sign-off rules for close tasks (month tasks: owner = preparer, reviewer, phase 3 = approved).
+ Compares the stored workspace with the one being saved and returns accepted approvals and violations.
+ person: the team member the signed-in login is bound to (access file "person"), or null.
+*/
+function reviewChanges(before,after,person){
+ const approvals=[],violations=[];
+ const people=after.people||[],me=people.indexOf(person);
+ const old=new Map(Object.entries(before?.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>[p+'/'+t.id,t])));
+ const same=(a,b,keys)=>keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
+ for(const [p,m] of Object.entries(after.months||{}))for(const t of m.tasks||[]){
+  const was=old.get(p+'/'+t.id),label=p+' · '+(t.name||'task '+t.id),who={period:p,task:t.id,name:t.name,preparer:people[t.owner]??null,reviewer:people[t.reviewer]??null};
+  if(t.phase!==3)continue;
+  if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
+  if(was.phase===3){
+   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof']))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
+   continue
+  }
+  if(t.owner===t.reviewer)violations.push({...who,rule:'self-approval',message:label+': preparer and reviewer are the same person.'});
+  else if(!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-on-approval',message:label+': preparer or reviewer changed in the same save as the approval.'});
+  else if(me<0)violations.push({...who,rule:'no-identity',message:label+': your login is not linked to a team member, so it cannot approve.'});
+  else if(t.reviewer!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[t.reviewer]||'the assigned reviewer')+' can approve this.'});
+  else approvals.push(who)
+ }
+ return {approvals,violations}
+}
 const auditHash=parts=>require('node:crypto').createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const sha256=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
 // Password hashes for the access file: scrypt$<N>$<salt b64>$<hash b64>. Create one with --hash-password.
@@ -246,7 +272,7 @@ Supported patterns:
 function createHandler(store,html,host,info,env=process.env,transport=fetch,config={}){
  const session=randomUUID(),restricted=env.MERIDIAN_ACCESS_FILE;
  const accounts=restricted?JSON.parse(fs.readFileSync(restricted,'utf8')):null;
- if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||/[:\s]/.test(u.login)||!['editor','viewer'].includes(u.role)||(u.passwordHash?!/^scrypt\$/.test(u.passwordHash):typeof u.password!=='string'||u.password.length<16))||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
+ if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||u.person!=null&&(typeof u.person!=='string'||!u.person.trim())||/[:\s]/.test(u.login)||!['editor','viewer'].includes(u.role)||(u.passwordHash?!/^scrypt\$/.test(u.passwordHash):typeof u.password!=='string'||u.password.length<16))||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
  const sessions=new Map((accounts||[]).map(a=>[a.login,randomUUID()]));
  if(accounts?.some(a=>!a.passwordHash))console.warn('Access file contains plain-text passwords. Replace each "password" with "passwordHash" from node worker.cjs --hash-password.');
  const log=(action,detail)=>{try{store.audit?.(action,detail)}catch(e){console.error('Audit write failed: '+e.message)}};
@@ -278,7 +304,7 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     if(s.status===429)return send(429,{reason:'Too many failed sign-ins. Try again in 15 minutes.'});
     if(s.status!==200){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Meridian local"','Cache-Control':'no-store'});res.end('Sign in');return}
     const who=s.who;
-    access={login:who.login,workspace:who.workspace,role:who.role};
+    access={login:who.login,workspace:who.workspace,role:who.role,person:typeof who.person==='string'?who.person:null};
     if(access.role==='viewer'&&req.method!=='GET'){log('write refused',{login:who.login,workspace:who.workspace,path:req.url.slice(0,40),reason:'viewer'});return send(403)}
    }
    const scoped=()=>{
@@ -340,15 +366,22 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     const data=Buffer.concat(chunks).toString('utf8'),version=Number(req.headers['if-match']);
     const state=core.decodeBook(data);
     if(!state?.spaces?.[state.active]?.months)return send(400);
-    let updated=data;
+    let updated=data,approved=[];
     if(access){
      if(state.spaces.length!==1||state.active!==0||state.spaces[0].studio?.id!==access.workspace){log('save refused',{login:access.login,workspace:access.workspace,reason:'outside workspace'});return send(403)}
      const full=core.decodeBook(store.read().data);
      const idx=full.spaces.findIndex(w=>w.studio?.id===access.workspace);
      if(idx<0)return send(403);
+     const review=reviewChanges(full.spaces[idx],state.spaces[0],access.person);
+     if(review.violations.length){
+      for(const v of review.violations.slice(0,20))log('approval refused',{login:access.login,workspace:access.workspace,...v});
+      return send(403,{reason:review.violations.slice(0,5).map(v=>v.message).join(' ')})
+     }
+     approved=review.approvals;
      full.spaces[idx]=state.spaces[0];updated=core.encodeBook(full)
     }
     if(!store.save(updated,version)){log('save conflict',{login:access?.login,workspace:access?.workspace,version});return send(409)}
+    for(const a of approved)log('task approved',{login:access.login,workspace:access.workspace,...a});
     log('state saved',{login:access?.login,workspace:access?.workspace??state.spaces[state.active]?.studio?.id??null,version:version+1,bytes:Buffer.byteLength(updated),sha256:sha256(updated)});
     return send(200,{version:version+1})
    }
@@ -406,7 +439,7 @@ if(require.main===module){
   http.createServer(createHandler(store,html,host,info,process.env,fetch,cfg)).on('error',e=>{console.error('Unable to open local service ('+e.code+'). Run node worker.cjs --watch for folder-only mode.');store.close();process.exitCode=1}).listen(port,'127.0.0.1',()=>{console.log('Meridian Close · http://'+host);tick()})
  }else tick()
 }
-module.exports={priorities30,interpret5,saveReport,core,database,cycle,extractAI,d365,createHandler,hashPassword,checkPassword};
+module.exports={priorities30,interpret5,saveReport,core,database,cycle,extractAI,d365,createHandler,hashPassword,checkPassword,reviewChanges};
 
 
 async function priorities30(checks,env,transport){
