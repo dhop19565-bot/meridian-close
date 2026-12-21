@@ -22,13 +22,14 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
-Priority (Darcy, 2026-12-21): server-side controls before more D365 connector work.
+Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/worker-audit-auth`, then `feature/server-approvals` (stacked).
-2. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`). Adjustments, schedules and export requests are done (branch feature/server-approvals-journals).
-3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
-4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
-5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`, stacked on #4) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
+1. Reconciliation ledger balances from the imported GL (branch `feature/rec-gl-sync`).
+2. Enforce variance sign-off in the worker: `gl10.notes[*][0].review` (reviewer is not the author, reviewer is the signed-in person, reviewed notes cannot change). It is browser-side today.
+3. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`).
+4. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
+5. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
+6. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
 
 ## Open questions
 
@@ -38,6 +39,13 @@ Priority (Darcy, 2026-12-21): server-side controls before more D365 connector wo
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Flux review on the variance screen (Claude Code, branch feature/flux-review)
+
+- dist/variance13.js: Flux settings adds an optional % threshold combined with the £ limit (both or either, `gl10.fluxPct`, `gl10.fluxMode`) and a comparison basis (`gl10.fluxBasis`: prior month or same month last year). Defaults are unchanged (£5,000, prior month).
+- Explanations now have a status (Draft, Explained, Reviewed, Recheck). A different team member signs off the latest note (`review: {by, at}`); a new note or replaced extract needs review again. Header shows explained and reviewed counts. CSV adds reviewer, review time and comparison period.
+- dist/analysis11.js: `summarize11` takes a basis. Prior-year notes are keyed separately so they don't mix with month-on-month notes.
+- test-flux.cjs: imports the D365 fixture plus November shifted to 2025, checks both threshold modes against a direct calculation, an empty year-on-year flux, and sign-off rules.
 
 ### 2026-12-21: Server-enforced sign-off for adjustments, schedules and journal exports (Claude Code, branch feature/server-approvals-journals, stacked on feature/server-approvals)
 
