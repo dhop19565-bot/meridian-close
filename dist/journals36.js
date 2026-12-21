@@ -65,14 +65,25 @@ function exportD36(rows,journal){
  }))
 }
 const code36=e=>Object.entries(db.gl10?.d365codes||{}).find(([,i])=>+i===e)?.[0]||entities[e].replace(/[^a-z0-9]+/gi,'-');
-const fileD36=(rows,journal,copy='')=>csv10(copy+'D365-journals-'+code36(rows[0].e)+'-'+db.period,[headD36,...exportD36(rows,journal)]);
+const fileD36=(rows,journal,copy='',kind='journals')=>csv10(copy+'D365-'+kind+'-'+code36(rows[0].e)+'-'+db.period,[headD36,...exportD36(rows,journal)]);
+// The D365 part of an export screen, for journals people write and for approved adjustments.
+function boxD36(rows,action,more=''){
+ const count=e=>rows.filter(r=>r.e===e).length,list=scope16().filter(count);
+ return `<div class="box"><h3>D365 Finance</h3><p>A file for the General journal data entity. Import it in Data management while in that company, then post the journal in D365.</p>
+ <div class="cols">${pick4('exportCompany36','Company',Object.fromEntries(list.map(e=>[e,entities[e]+' · '+count(e)])),list[0])}${input('journalName36','D365 journal name',db.d365journal||'GenJrnl','maxlength="10"')}</div>${more}
+ ${btn15('Download D365 file',action,'download','primary')}</div>`
+}
+function choiceD36(ready){
+ const e=+val('exportCompany36'),journal=val('journalName36').trim(),rows=ready.filter(r=>r.e===e);
+ if(!rows.length)throw Error('No approved journals to export for this company.');
+ if(!/^[\w-]{1,10}$/.test(journal))throw Error('Enter the journal name set up in D365, up to 10 characters.');
+ return {rows,journal}
+}
 function exportBox36(){
- const rows=ready36(),count=e=>rows.filter(r=>r.e===e).length,list=scope16().filter(count);
+ const rows=ready36();
  if(!rows.length)throw Error('No approved journals to export.');
  show('Export journals',`<div class="wp9"><h2>${rows.length} approved · ${fmt(db.period,true)}</h2><p>Each journal exports once. Further copies need a reason.</p>
- <div class="box"><h3>D365 Finance</h3><p>A file for the General journal data entity. Import it in Data management while in that company, then post the journal in D365.</p>
- <div class="cols">${pick4('exportCompany36','Company',Object.fromEntries(list.map(e=>[e,entities[e]+' · '+count(e)])),list[0])}${input('journalName36','D365 journal name',db.d365journal||'GenJrnl','maxlength="10"')}</div>
- ${btn15('Download D365 file','X36ExportD','download','primary')}</div>
+ ${boxD36(rows,'X36ExportD')}
  <div class="box"><h3>Another system</h3><p>One plain CSV with every company, preparers and approvers.</p>${btn15('Download CSV','X36ExportAll','download')}</div></div>`)
 }
 function exported36(rows,extra={}){
@@ -168,9 +179,7 @@ function handle36(a,x){
   csv10('Journals-'+db.period,[head17,...export36(rows)]);return exported36(rows)
  }
  if(a==='ExportD'){
-  const e=+val('exportCompany36'),journal=val('journalName36').trim(),rows=ready36().filter(r=>r.e===e);
-  if(!rows.length)throw Error('No approved journals to export for this company.');
-  if(!/^[\w-]{1,10}$/.test(journal))throw Error('Enter the journal name set up in D365, up to 10 characters.');
+  const {rows,journal}=choiceD36(ready36());
   db.d365journal=journal;fileD36(rows,journal);return exported36(rows,{journal})
  }
  const r=(db.journals36||[]).find(r=>r.uid===x);if(!r||!scope16().includes(r.e))throw Error('Journal not found.');

@@ -224,6 +224,7 @@ async function signIn(handler,login,password){
   // Export requests are recorded against the signed-in person only
   await refused('rev',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}},'not-preparer');
   assert.equal((await attempt('oth',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}})).code,200);
+  await refused('oth',w=>{delete rec(w,'adjust16','adj-1').export25},'exported');
   assert.equal(store.auditRows(3).find(r=>r.action==='export requested').login,'oth');
   // Journals people write: same review rules, plus they must balance and an exported one is final
   const jnl={uid:'jnl-1',e:0,p:w0.period,date:w0.period+'-31',name:'Fictional rent',lines:[{a:'6100',v:5000,text:''},{a:'2300',v:-5000,text:''}],reverse:false,repeat:false,basis:'Fictional lease',owner:O,reviewer:R,status:'submitted',history:[]};

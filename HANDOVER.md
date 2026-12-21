@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Merge `feature/task-file-approval` once CI is green. Next: the D365 file for suggested accruals and deferrals, which still export as a plain CSV.
+1. Merge `feature/d365-adjustment-export` once CI is green. Next: let suggested accruals and deferrals carry dimensions. Prepayment schedules are still tied to account 1200 inside Meridian, so a D365 chart needs that made configurable.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: D365 file for suggested accruals and deferrals (Claude Code, branch feature/d365-adjustment-export)
+
+- Approvals > Export now offers the D365 General journal file, one per company, or the plain CSV. It reuses `exportD36` through `journal25` in dist/posting25.js. The export screen is shared with Journals (`boxD36`, `choiceD36`).
+- The user gives the D365 prepayment account, because `1200` is Meridian's own code.
+- Fixed: Posting control matched only on an Adjustment ID column, which D365 exports do not have, so nothing posted in D365 could be confirmed. It now also reads the reference in the description.
+- worker.cjs: an adjustment's export record cannot be removed or changed (`exported`), as for journals.
+- Limits: main accounts only, GBP only, untested in a real D365.
 
 ### 2026-12-21: Files on a close task are part of its approval (Claude Code, branch feature/task-file-approval)
 
