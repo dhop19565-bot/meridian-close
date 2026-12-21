@@ -32,6 +32,8 @@ Priority (Darcy, 2026-12-21): server-side controls before more D365 connector wo
 
 ## Open questions
 
+- Darcy is unsure how their D365 marks intercompany lines, so both a dimension and per-counterparty accounts are supported (2026-12-21).
+
 - Confirm with Darcy that the V36 journal sandbox stays dropped in favour of ERP integration.
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
@@ -57,6 +59,16 @@ Priority (Darcy, 2026-12-21): server-side controls before more D365 connector wo
 - `audit` table in close.sqlite: append-only (UPDATE/DELETE triggers), SHA-256 hash chain, `--audit` and `--audit-verify` CLI. It logs failed sign-ins, refused writes, conflicts, saves (with state SHA-256) and D365 ledger reads.
 - test-controls.cjs. The existing test-v20 (plain-text passwords, store without audit) still passes unchanged.
 - Approvals are still browser-side. See next step 2.
+
+### 2026-12-21: D365 intercompany, bank and capitalisation checks (Claude Code, branch feature/d365-close-checks)
+
+- PRs 1–3 merged to main with Darcy's approval.
+- Adapter: `line.counterparty` from an IC dimension (segment or column), per-account setting or chart. Shown in the `Counterparty` grid column. Warns on self-counterparty.
+- UI: Import GL > D365 settings (segment order, IC dimension, IC accounts) stored in `db.d365opts`.
+- inter18: counterparty matched by company name or remembered D365 code. IC account settings accept comma-separated lists (one account per counterparty).
+- control30: monitors gain an optional "below amount" (for example a capitalisation threshold) and a "Debit lines only" condition.
+- Generator: IC settlements now quote the fee reference (ICMF-<prior month>), so they match. Fixtures regenerated, and the planted issues are unchanged.
+- test-d365-ui.cjs proves all three planted issues surface in the existing modules: IC £2,500 difference, bank £1,115.40 with exactly the 2 unposted statement lines, and 1 fixed-asset debit under £10,000.
 
 ### 2026-12-21: Check D365 TB panel (Claude Code, branch feature/d365-tb-tieout, stacked on feature/d365-gl-ui)
 

@@ -5,10 +5,10 @@ function tabs30(list){
  const selected=Object.keys(groups).find(g=>groups[g].includes(keys[view16]))||'Review';
  return `<div class="groups30">${Object.entries(groups).map(([label,ids])=>btn15(label,'View:'+keys.indexOf(ids.find(k=>keys.includes(k))),'',selected===label?'on30':'')).join('')}</div><div class="tabs">${groups[selected].map(k=>keys.indexOf(k)).filter(i=>i>=0).map(i=>btn15(list[i],'View:'+i,'',view16===i?'active':'')).join('')}</div>`
 }
-const types30={any:'Any matching line',missing:'Missing approver',same:'Preparer also approved',weekend:'Weekend posting',blank:'Missing reference'};
+const types30={any:'Any matching line',missing:'Missing approver',same:'Preparer also approved',weekend:'Weekend posting',blank:'Missing reference',debit:'Debit lines only'};
 function hits30(rule){
- return scope16().flatMap(e=>rows16(db,e,db.period).filter(l=>l.a.startsWith(rule.prefix)&&Math.abs(l.v)>=rule.min&&norm16([l.text,l.party,l.ref].join(' ')).includes(rule.term)&&
- ({any:true,missing:!norm16(l.ok),same:!!norm16(l.ok)&&norm16(l.by)===norm16(l.ok),weekend:[0,6].includes(new Date(l.d+'T00:00:00Z').getUTCDay()),blank:!norm16(l.ref)})[rule.type]).map(l=>({...l,e})))
+ return scope16().flatMap(e=>rows16(db,e,db.period).filter(l=>l.a.startsWith(rule.prefix)&&Math.abs(l.v)>=rule.min&&(rule.below==null||Math.abs(l.v)<rule.below)&&norm16([l.text,l.party,l.ref].join(' ')).includes(rule.term)&&
+ ({any:true,missing:!norm16(l.ok),same:!!norm16(l.ok)&&norm16(l.by)===norm16(l.ok),weekend:[0,6].includes(new Date(l.d+'T00:00:00Z').getUTCDay()),blank:!norm16(l.ref),debit:l.v>0})[rule.type]).map(l=>({...l,e})))
 }
 const alerts30=()=> (db.monitors30||[]).filter(r=>r.active).flatMap(rule=>hits30(rule).map(l=>({rule,l})));
 function control30(){
@@ -33,10 +33,10 @@ async function handle30(a,x){
   if(w!==db||p!==db.period||e!==entity||JSON.stringify(open)!==JSON.stringify(status24().checks.filter(c=>c[1])))throw Error('Checks changed. Refresh first.');
   return show('Suggested priorities',order.map((i,j)=>`<div class="pair row24"><strong>${j+1}. ${esc(open[i][0])} · ${open[i][1]}</strong>${b('Open',open[i][2],'right','link')}</div>`).join('')+'<p>AI ranking based on counts only. Check materiality separately.</p>')
  }
- if(a==='New')return show('Transaction monitor',`<h2>Flag ledger lines</h2>${input('name30','Rule name','')}${pick4('type30','Condition',types30,'missing')}${input('min30','Minimum absolute amount (£)','0')}${input('prefix30','Account starts with · optional','')}${input('term30','Description, counterparty or reference contains · optional','')}${pick4('owner30','Owner',team,db.actor)}${btn15('Enable monitor','X30Save','check','primary')}`);
+ if(a==='New')return show('Transaction monitor',`<h2>Flag ledger lines</h2>${input('name30','Rule name','')}${pick4('type30','Condition',types30,'missing')}${input('min30','Minimum absolute amount (£)','0')}${input('below30','Below amount (£) · optional, e.g. capitalisation threshold','')}${input('prefix30','Account starts with · optional','')}${input('term30','Description, counterparty or reference contains · optional','')}${pick4('owner30','Owner',team,db.actor)}${btn15('Enable monitor','X30Save','check','primary')}`);
  if(a==='Save'){
-  const rule={id:id4(),active:true,name:val('name30').trim(),type:val('type30'),min:money10(val('min30')),prefix:val('prefix30').trim(),term:norm16(val('term30')),owner:+val('owner30')};
-  if(!rule.name||!team[rule.owner]||rule.min<0||!Object.hasOwn(types30,rule.type))throw Error('Check monitor details.');
+  const rule={id:id4(),active:true,name:val('name30').trim(),type:val('type30'),min:money10(val('min30')),below:val('below30').trim()?money10(val('below30')):null,prefix:val('prefix30').trim(),term:norm16(val('term30')),owner:+val('owner30')};
+  if(!rule.name||!team[rule.owner]||rule.min<0||rule.below!=null&&rule.below<=rule.min||!Object.hasOwn(types30,rule.type))throw Error('Check monitor details.');
   (db.monitors30??=[]).push(rule);return finish('Monitor enabled')
  }
  if(!r)throw Error('Select a rule.');
