@@ -47,7 +47,7 @@ function make(world='practice',seed=5){
   // Regular bills keep their coding. Some vary in amount.
   const reg=[...Array(16)].map((_,i)=>({n:mine[i],a:i<2?'602100':COST[i%6],net:between(280000,1500000),dim:dims(),vary:i%2?.1:0,day:between(4,24)}));
   const [gone,goneVary,job,ended,endedSaid,moved,late]=[4,5,7,8,9,10,11].map(i=>reg[i]);job.vary=.1;
-  const weekly={n:mine[20],a:'501100',net:between(90000,160000),dim:dims()},quarterly={n:mine[21],a:'603100',net:between(600000,1200000),dim:dims()};
+  const weekly={n:mine[20],a:'501100',net:between(270000,480000),dim:dims()},quarterly={n:mine[21],a:'603100',net:between(600000,1200000),dim:dims()};
   let unreversed=null,again=null;
   for(const p of PERIODS){
    for(const r of reg){
