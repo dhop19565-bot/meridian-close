@@ -44,6 +44,7 @@ function matchPanel31(s){
  const d=recon31(s);
  const side=(k,title,idx,arr)=>`<h3>${title} · ${idx.length} open</h3>${idx.slice(0,500).map(i=>`<label class="ack9"><input id="pick31${k}${i}" type="checkbox"><span>${esc([arr[i].d,arr[i].j||arr[i].id,arr[i].text].join(' · '))} <b>${gbp(arr[i].v)}</b></span></label>`).join('')}${idx.length>500?'First 500 open lines shown. Match to reveal more.':''}`;
  show('Cash matching · '+entities[s.e],`<div class="wp9"><h2>${esc(s.a)} · ${gbp(d.delta)} difference</h2>${d.stale?`<p>The GL changed. Clear the old links and check the new extract.</p>${btn15('Reset links','X31Reset:'+s.id)}`:`<p>Unique matches require the same date and amount. For splits, select any number of lines on each side that total to the same signed amount.</p>
+ ${task31(s)?`<div class="box"><h3>Bank reconciliation</h3><p>Uses the closing balance below as support and turns the ${d.b.length+d.g.length} unmatched lines into open items.</p>${input('closing31','Closing balance on the statement (£)',s.closing==null?'':amount(s.closing),'inputmode="decimal"')}${btn15('Update bank reconciliation','X31Feed:'+s.id,'check')}</div>`:`<p>No reconciliation task exists for this account, so matches cannot feed it.</p>`}
  <div class="tools">${d.auto.length?btn15('Match '+d.auto.length+' unique pairs','X31Auto:'+s.id,'check'):''}${btn15('Link selection','X31Link:'+s.id,'check','primary')}${btn15('CSV','X31CSV:'+s.id,'download')}</div>
  ${side('b','Statement',d.b,s.bank)}${side('g','Ledger',d.g,d.gl)}
  ${d.b.length?input('offset31','Offset account for selected unrecorded bank items','')+btn15('Draft journal CSV','X31Draft:'+s.id,'download'):''}
@@ -54,6 +55,50 @@ function csv31(s){
  return [['Company','Account','Source','ID','Date','Text','Signed GBP','Match','By','Time'],...[s.bank,d.gl].flatMap((rows,k)=>rows.map((l,i)=>{
   const m=(k?d.gUsed:d.bUsed).get(i);return [entities[s.e],s.a,k?'GL':'Bank',k?l.j:l.id,l.d,l.text,amount(l.v),m?.id||'Open',team[m?.by]||'',m?.at||'']
  }))]
+}
+// Bank reconciliation from the matches. Support is the statement's closing balance. Every unmatched line becomes an open item:
+// a ledger line the bank has not seen adds its value, a bank line the ledger has not seen takes it away. Items brought forward
+// clear when exactly one unmatched line this month settles them. Running it again rebuilds its own items and leaves typed ones alone.
+const key31=s=>[s.e,s.a,s.p].join('|');
+const task31=s=>db.months[s.p]?.tasks.find(t=>t.entity===s.e&&String(t.code)===s.a);
+function stamp31(s){
+ const d=recon31(s);
+ return JSON.stringify([s.id,d.stale,db.gl10?.data[s.e+'/'+s.p]?.id??null,d.b,d.g])
+}
+function items31(s,t){
+ const d=recon31(s),key=key31(s),start=s.p+'-01';
+ const kept=structuredClone(t.items26||[]).filter(r=>r.from31!==key);
+ for(const r of kept)if(r.closed31===key){delete r.closed;delete r.resolution;delete r.closed31}
+ const lines=[...d.b.map(i=>({date:s.bank[i].d,v:-s.bank[i].v,ref:s.bank[i].id,reason:'On the bank statement, not in the ledger · '+s.bank[i].id+' · '+s.bank[i].text})),
+  ...d.g.map(i=>({date:d.gl[i].d,v:d.gl[i].v,ref:d.gl[i].j,reason:'In the ledger, not on the bank statement · '+d.gl[i].j+' · '+(d.gl[i].text||d.gl[i].party||'')}))];
+ const carried=kept.filter(r=>!r.closed&&r.date<start),settled=new Set();let cleared=0;
+ for(const r of carried){
+  const hits=lines.filter(l=>l.v===-r.v);
+  if(hits.length!==1||carried.filter(x=>x.v===r.v).length!==1)continue;
+  settled.add(hits[0]);cleared++;
+  Object.assign(r,{closed:new Date().toISOString(),resolution:'Settled by '+hits[0].ref+' on '+hits[0].date,closed31:key})
+ }
+ const added=lines.filter(l=>!settled.has(l)).map(({date,v,reason})=>({date,v,reason,by:db.actor,from31:key}));
+ return {items:[...kept,...added],added:added.length,cleared}
+}
+function feed31(s,closing){
+ const t=task31(s),m=db.months[s.p],d=recon31(s);
+ if(!t)throw Error('Add a reconciliation task for '+entities[s.e]+' account '+s.a+' first.');
+ if(d.stale)throw Error('Recheck ledger first.');
+ if(t.owner!==db.actor||t.phase>=2)throw Error(t.phase>=2?'Reopen the bank reconciliation first.':'Switch to '+team[t.owner]+', who prepares this reconciliation.');
+ if(t.pp||t.map9||t.link9)throw Error('Disconnect the Excel or app link on this reconciliation first.');
+ if(d.b.length+d.g.length>200)throw Error('Match more lines first. Up to 200 can carry over as open items.');
+ const plan=items31(s,t);
+ s.closing=closing;t.items26=plan.items;t.fed31={statement:s.id,stamp:stamp31(s),at:new Date().toISOString()};
+ note(m,t,db.actor,'Bank matching · '+plan.added+' open items · '+plan.cleared+' brought-forward items settled');
+ saveEvidence(m,t,db.actor,t.gl,closing,'Bank statement '+s.p+' · '+s.bank.length+' lines · closing '+gbp(closing));
+ return {t,...plan}
+}
+// The reconciliation no longer reflects the matches: lines were matched or undone, or the statement or ledger was replaced.
+function stale31(t){
+ if(!t.fed31)return false;
+ const s=(db.bank31||[]).find(s=>s.p===db.period&&s.e===t.entity&&s.a===String(t.code));
+ return !s||stamp31(s)!==t.fed31.stamp
 }
 let pending31;
 async function handle31(a,x=''){
@@ -80,6 +125,10 @@ async function handle31(a,x=''){
  else if(d.stale)throw Error('Recheck ledger first.');
  else if(a==='Auto')s.groups.push(...d.auto.map(m=>({...m,id:id4(),by:db.actor,at:new Date().toISOString()})));
  else if(a==='Link')link31(s,selected('b'),selected('g'));
+ else if(a==='Feed'){
+  const raw=val('closing31').trim();if(!raw)throw Error('Enter the closing balance shown on the statement.');
+  const r=feed31(s,money10(raw));finish('Bank reconciliation updated · '+r.added+' open items');return task(r.t.id)
+ }
  else if(a==='Undo')s.groups=s.groups.filter(g=>g.id!==gid);
  else if(a==='Draft'){
   const code=val('offset31').trim(),idx=selected('b');

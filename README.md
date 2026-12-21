@@ -70,6 +70,10 @@ Open **Finance desk → Open Close lab** in the standalone file. It creates or r
 
 The source lives in git. Clone the repository, then read AGENTS.md (instructions for every coding agent) and HANDOVER.md (current state and next step). Run `python3 build.py` with Python 3.10+ and Node 24+ to test and create the standalone app and source ZIP in build/. Update HANDOVER.md in every pull request.
 
+## Bank reconciliations
+
+Import the statement under Finance desk → Cash matching, match the lines, enter the statement's closing balance and choose **Update bank reconciliation**. Unmatched lines become open items on the reconciliation. It can be signed off when they explain the whole difference. Open items carry into the next month and clear when a single matching line appears.
+
 ## General ledger analysis in V10–V13
 
 Open **GL analysis → Try sample ledger** in Demo group. Verify the preview, tick confirmation and import. The December 2026 sample has 16 postings on 8 vouchers plus 6 prior-period lines. Each side of the current ledger totals £153,500. Open **Variances → 6100 · Repairs**. Net debit activity increases from £4,000 to £31,500. The drivers are an extra £17,500 for Pennine Works and a £10,000 estimate. The two £8,750 entries on AP-203 and AP-204 share supplier and invoice RW-44. Investigate them before assuming either one is wrong.

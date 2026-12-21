@@ -78,4 +78,4 @@ Owners and reviewers are positions in the workspace team list, and the worker re
 - **Recalculated evidence**: a reviewer's save can change a reconciliation's support only when it equals what the prepayment schedule or linked app calculates.
 - Records and lines that appear twice are refused (`duplicate-id`).
 
-Not covered: dependencies, bank matching groups, app designs and automation rules are checked in the browser only. Without an access file (local demo mode), nothing is enforced.
+Not covered: dependencies, bank matching groups and whether a bank reconciliation is up to date with them, app designs and automation rules are checked in the browser only. Without an access file (local demo mode), nothing is enforced.
