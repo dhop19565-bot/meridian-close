@@ -17,8 +17,8 @@ function group11(list,key){
 }
 const checks11={balance:'Unbalanced voucher',dup:'Possible duplicate',self:'Same poster and approver',missing:'Manual · no approver shown',large:'Large manual posting',weekend:'Weekend date'};
 const reasons11={balance:'The voucher does not net to zero in the imported company month. Check the full extract.',dup:'The same supplier, invoice, account and signed value appear on different vouchers.',self:'The names in the poster and approver fields match. Check the approval history.',missing:'This manual posting has no approver value in the extract. Check the source workflow.',large:'A manual line meets the selected absolute amount threshold.',weekend:'The accounting date is Saturday or Sunday. Confirm the intended period.'};
-function summarize11(groups,p,threshold){
- const prev=previous10(p),now=groups.filter(g=>g.p===p),was=groups.filter(g=>g.p===prev);
+function summarize11(groups,p,threshold,basis='month'){
+ const prev=basis==='year'?(+p.slice(0,4)-1)+p.slice(4):previous10(p),now=groups.filter(g=>g.p===p),was=groups.filter(g=>g.p===prev);
  const rows=now.flatMap(g=>g.rows),prior=was.flatMap(g=>g.rows);
  const journals=group11(rows,voucher11),byAcct=group11(rows,acct11),old=group11(prior,acct11);
  const flags=new Map(rows.map(r=>[r,[]]));
@@ -45,13 +45,13 @@ function summarize11(groups,p,threshold){
  }
  accounts.sort((a,b)=>Math.abs(b.delta??b.net)-Math.abs(a.delta??a.net)||a.a.localeCompare(b.a));
  const flagged=rows.filter(r=>flags.get(r).length);
- return {rows,prior,journals,flags,index,accounts,flagged,prev,p,threshold,now,...totals10(rows)}
+ return {rows,prior,journals,flags,index,accounts,flagged,prev,p,threshold,now,basis,...totals10(rows)}
 }
 function select11(){
  if(ui11.w!==db)reset11();
  const groups=months10(),dates=[...new Set(groups.map(g=>g.p))].sort().reverse();
  if(!dates.includes(ui11.p))reset11(dates.includes(db.period)?db.period:dates[0]);
- data11=summarize11(groups,ui11.p,db.gl10.threshold||2500000);
+ data11=summarize11(groups,ui11.p,db.gl10.threshold||2500000,db.gl10.fluxBasis);
  return dates
 }
 const issueCount11=(d,rows)=>new Set(rows.map(voucher11)).size;

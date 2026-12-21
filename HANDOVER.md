@@ -20,6 +20,8 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
+- Flux review (branch feature/flux-review): reviewer sign-off on variance explanations is browser-side. Once the worker PRs (#6, #7, #8) merge, add a worker rule for `gl10.notes[*][0].review` (reviewer ≠ author, reviewer = signed-in person, reviewed notes immutable).
+
 1. Review and merge the D365 importer PR (`feature/d365-gl-import`), then the stacked PRs `feature/d365-gl-ui` and `feature/d365-tb-tieout`, in that order.
 2. Surface the planted-issue checks as monitors: IC receivable vs payable by counterparty, bank statement vs GL, and fixed-asset debits under a capitalisation threshold. Check first what control30/inter18/bank31 already cover.
 3. Move controls onto the worker: authentication, server-side approvals, append-only audit log.
@@ -31,6 +33,13 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Flux review on the variance screen (Claude Code, branch feature/flux-review)
+
+- dist/variance13.js: Flux settings adds an optional % threshold combined with the £ limit (both or either, `gl10.fluxPct`, `gl10.fluxMode`) and a comparison basis (`gl10.fluxBasis`: prior month or same month last year). Defaults are unchanged (£5,000, prior month).
+- Explanations now have a status (Draft, Explained, Reviewed, Recheck). A different team member signs off the latest note (`review: {by, at}`); a new note or replaced extract needs review again. Header shows explained and reviewed counts. CSV adds reviewer, review time and comparison period.
+- dist/analysis11.js: `summarize11` takes a basis. Prior-year notes are keyed separately so they don't mix with month-on-month notes.
+- test-flux.cjs: imports the D365 fixture plus November shifted to 2025, checks both threshold modes against a direct calculation, an empty year-on-year flux, and sign-off rules.
 
 ### 2026-12-21: Check D365 TB panel (Claude Code, branch feature/d365-tb-tieout, stacked on feature/d365-gl-ui)
 
