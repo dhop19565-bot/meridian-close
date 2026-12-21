@@ -74,6 +74,12 @@ The source lives in git. Clone the repository, then read AGENTS.md (instructions
 
 Import the statement under Finance desk → Cash matching, match the lines, enter the statement's closing balance and choose **Update bank reconciliation**. Unmatched lines become open items on the reconciliation. It can be signed off when they explain the whole difference. Open items carry into the next month and clear when a single matching line appears.
 
+## Schedule-backed reconciliations
+
+Open a reconciliation as its preparer and choose **Take support from a schedule**. Support becomes the month-end total of the company's approved records: fixed asset net book value, cost or accumulated depreciation, lease asset or liability, unpaid supplier bills, or deferred income. Liabilities are negative. Records awaiting approval are counted and left out. If a schedule changes later, submission and approval are blocked until the preparer updates the balance. The link carries into the next month, and the balance must be updated there.
+
+One schedule balance supports one account per company. Separate accounts for each asset class are not supported yet, and loan or derivative balances are not fed.
+
 ## General ledger analysis in V10–V13
 
 Open **GL analysis → Try sample ledger** in Demo group. Verify the preview, tick confirmation and import. The December 2026 sample has 16 postings on 8 vouchers plus 6 prior-period lines. Each side of the current ledger totals £153,500. Open **Variances → 6100 · Repairs**. Net debit activity increases from £4,000 to £31,500. The drivers are an extra £17,500 for Pennine Works and a £10,000 estimate. The two £8,750 entries on AP-203 and AP-204 share supplier and invoice RW-44. Investigate them before assuming either one is wrong.

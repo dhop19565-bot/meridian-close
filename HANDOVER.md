@@ -24,11 +24,11 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/bank-rec-feed`.
+1. Review and merge `feature/bank-rec-feed` (PR 15), then `feature/schedule-rec-feed` (stacked on it).
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
-   c. Feed fixed asset, lease and bill schedules (schedules27) into their reconciliations.
+   c. Done: approved asset, lease, bill and contract schedules feed their reconciliations (branch `feature/schedule-rec-feed`).
    d. Create missing reconciliations from a trial balance import, so new balance sheet accounts are not missed.
 3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
 4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
@@ -42,6 +42,14 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Approved schedules feed their reconciliations (Claude Code, branch feature/schedule-rec-feed, stacked on feature/bank-rec-feed)
+
+- New dist/schedule-feed.js. The preparer links a reconciliation to one measure (`measures35`). Support becomes the month-end total of that company's approved `schedules27` records, in ledger signs.
+- `task.feed35` stores the measure and a stamp. `stale35` compares the current approved records and the support with it. Stale blocks submit and approve in the browser only. `roll` keeps the measure and drops the stamp.
+- One measure supports one account per company, so nothing is counted twice. Not covered: accounts split by asset class, loan principal and derivative values.
+- test.cjs and test-v3.cjs list the source modules by hand. Add any new dist file to both.
+- test-schedule-rec.cjs covers it. Also run in Chromium.
 
 ### 2026-12-21: Cash matching feeds the bank reconciliation (Claude Code, branch feature/bank-rec-feed)
 
