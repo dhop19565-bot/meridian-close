@@ -122,11 +122,18 @@ function d365ParseChart(text){
  }
 */
 function d365ReadGL(text,options={}){
- const errors=[],warnings=[],o={dimensions:d365DefaultDimensions,dateOrder:'DMY',accountingCurrency:'GBP',requiredDimensions:[],maxErrors:200,...options};
- const fail=()=>({ok:false,lines:[],errors:errors.slice(0,o.maxErrors),warnings,meta:{source:'d365-file',rowCount:0,entities:[],periods:[],totals:{},errorCount:errors.length}});
  let rows;
- try{rows=d365Csv(text)}catch(e){errors.push({row:0,column:'',code:'bad-csv',message:e.message});return fail()}
- if(rows.length<2){errors.push({row:0,column:'',code:'empty-file',message:'The file has no data rows. Export at least one GL entry with a header row.'});return fail()}
+ try{rows=d365Csv(text)}catch(e){return d365Fail([{row:0,column:'',code:'bad-csv',message:e.message}],options)}
+ return d365ReadGLRows(rows,options)
+}
+function d365Fail(errors,o={}){
+ return {ok:false,lines:[],errors:errors.slice(0,o.maxErrors||200),warnings:[],meta:{source:o.source||'d365-file',rowCount:0,entities:[],periods:[],totals:{},errorCount:errors.length}}
+}
+// Same validation for any source that yields a header row plus string rows (CSV, OData JSON).
+function d365ReadGLRows(rows,options={}){
+ const errors=[],warnings=[],o={dimensions:d365DefaultDimensions,dateOrder:'DMY',accountingCurrency:'GBP',requiredDimensions:[],maxErrors:200,source:'d365-file',...options};
+ const fail=()=>({...d365Fail(errors,o),warnings});
+ if(rows.length<2){errors.push({row:0,column:'',code:'empty-file',message:'There are no GL lines. Check the export or the date range and filters.'});return fail()}
  const header=rows[0];
  const idx=d365Header(header,['entity','date','voucher','journal','ledgerAccount','mainAccount','amount','isCredit','currency','transactionCurrency','description','postingType','postingLayer','documentNumber','lineId',...o.dimensions,...(o.counterpartyDimension&&!o.dimensions.includes(o.counterpartyDimension)?[o.counterpartyDimension]:[])],['entity','date','voucher',['ledgerAccount','mainAccount'],'amount','isCredit'],errors);
  if(errors.length)return fail();
@@ -180,14 +187,14 @@ function d365ReadGL(text,options={}){
   const icDim=o.counterpartyDimension&&(dimensions[o.counterpartyDimension]||get(o.counterpartyDimension));
   const counterparty=(icDim||o.counterpartyByAccount?.[mainAccount]||account?.counterparty||'').toUpperCase()||null;
   if(counterparty&&counterparty===entity)add(row,o.counterpartyDimension||'MainAccount','self-counterparty','Intercompany counterparty is the same legal entity ('+entity+').',warnings);
-  const line={entity,counterparty,period,date,journal:get('journal'),voucher,lineId,mainAccount,ledgerAccount:ledgerAccount||mainAccount,dimensions,amount,debit:Math.max(amount,0),credit:Math.max(-amount,0),currency,transactionCurrency:get('transactionCurrency')||currency,description:get('description'),postingType:get('postingType'),documentNumber:get('documentNumber'),source:'d365-file',row};
+  const line={entity,counterparty,period,date,journal:get('journal'),voucher,lineId,mainAccount,ledgerAccount:ledgerAccount||mainAccount,dimensions,amount,debit:Math.max(amount,0),credit:Math.max(-amount,0),currency,transactionCurrency:get('transactionCurrency')||currency,description:get('description'),postingType:get('postingType'),documentNumber:get('documentNumber'),source:o.source,row};
   lines.push(line);
   const vk=entity+'|'+voucher;
   const v=vouchers.get(vk)||{sum:0,rows:[]};v.sum+=amount;v.rows.push(row);vouchers.set(vk,v)
  });
  for(const [k,v] of vouchers)if(v.sum){const [entity,voucher]=k.split('|');add(v.rows[0],'Voucher','unbalanced-voucher','Voucher '+voucher+' in '+entity+' does not balance: debits exceed credits by '+(v.sum/100).toFixed(2)+' (rows '+v.rows.join(', ')+'). The export may be missing lines.')}
  if(errors.length)return fail();
- return {ok:true,lines,errors:[],warnings:warnings.slice(0,o.maxErrors),meta:d365Meta('d365-file',lines.length,lines)}
+ return {ok:true,lines,errors:[],warnings:warnings.slice(0,o.maxErrors),meta:d365Meta(o.source,lines.length,lines)}
 }
 /*
  Trial balance export. Columns: LegalEntity, Period (YYYY-MM), MainAccount, Name,
@@ -244,5 +251,5 @@ if(typeof registerErpAdapter==='function')registerErpAdapter(d365FileAdapter);
 else if(typeof module!=='undefined'&&typeof __filename==='string'&&/erp-d365\.js$/.test(__filename)){
  const base=require('./erp-adapter.js');
  base.registerErpAdapter(d365FileAdapter);
- module.exports={d365FileAdapter,d365ReadGL,d365ReadTB,d365ParseChart,d365Csv,d365Pennies,d365Date,d365DefaultDimensions};
+ module.exports={d365FileAdapter,d365ReadGL,d365ReadGLRows,d365Fail,d365ReadTB,d365ParseChart,d365Csv,d365Pennies,d365Date,d365DefaultDimensions};
 }
