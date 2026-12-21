@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: import a checklist from CSV or Excel, with bulk edits. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: match transactions between any two sources. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Checklist import and bulk edits (Claude Code, branch feature/checklist-import)
+
+- dist/checklist40.js. Import reads CSV or Excel, matches existing tasks by company and name, and applies to a copy of the month, so one bad row imports nothing. Tasks in review or approved are left alone.
+- Due accepts BD+3, a number or a date. A date becomes its working day so the task rolls forward.
+- Bulk edit uses the checklist's current filters: preparer, reviewer, due shift, and removal of tasks nobody has started.
+- `configure` no longer reuses the ID of a removed task, because the activity log is keyed by task ID.
+- Tests: test-checklist-import.cjs.
 
 ### 2026-12-21: Month lock and close performance (Claude Code, branch feature/month-lock)
 
