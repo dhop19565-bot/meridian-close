@@ -94,4 +94,4 @@ function erpToLedgerGrid(lines){
  const p=v=>v?(v/100).toFixed(2):'';
  return [header,...lines.map(l=>[l.entity,l.date,l.voucher,l.mainAccount,p(l.debit),p(l.credit),l.currency,l.description,l.lineId,l.postingType,l.dimensions.Department||'',l.dimensions.CostCenter||'',l.documentNumber])]
 }
-if(typeof module!=='undefined')module.exports={erpAdapters,registerErpAdapter,erpAdapter,erpMovements,erpTieOut,erpPreviousPeriod,erpToLedgerGrid};
+if(typeof module!=='undefined'&&typeof __filename==='string'&&/erp-adapter\.js$/.test(__filename))module.exports={erpAdapters,registerErpAdapter,erpAdapter,erpMovements,erpTieOut,erpPreviousPeriod,erpToLedgerGrid};

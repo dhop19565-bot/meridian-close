@@ -236,7 +236,7 @@ const d365FileAdapter={
  async readTB(text,options){return d365ReadTB(text,options)}
 };
 if(typeof registerErpAdapter==='function')registerErpAdapter(d365FileAdapter);
-if(typeof module!=='undefined'){
+else if(typeof module!=='undefined'&&typeof __filename==='string'&&/erp-d365\.js$/.test(__filename)){
  const base=require('./erp-adapter.js');
  base.registerErpAdapter(d365FileAdapter);
  module.exports={d365FileAdapter,d365ReadGL,d365ReadTB,d365ParseChart,d365Csv,d365Pennies,d365Date,d365DefaultDimensions};

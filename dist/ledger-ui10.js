@@ -38,8 +38,10 @@ async function file10(file,sheet=0){
  try{
   if(!/\.(csv|xlsx)$/i.test(file.name)||file.size>20e6)throw Error('Use .csv or .xlsx up to 20 MB.');
   const excel=/\.xlsx$/i.test(file.name);
-  const extra=excel?await xlsxGrid10(await file.arrayBuffer(),sheet):{input:delimited10(await file.text())};
+  const text=excel?null:await file.text();
+  const extra=excel?await xlsxGrid10(await file.arrayBuffer(),sheet):d365Detect10(text)?await d365Input10(text):{input:delimited10(text)};
   if(input10!==token||db!==token.w||!panel.open)return;
+  if(extra.d365&&!extra.d365.ok)return d365Errors10(file,extra.d365);
   if(extra.sheets?.length>1&&!extra.input.length)extra.input=[[]];
   Object.assign(token,extra);
   map10(token)
@@ -54,7 +56,7 @@ function map10(t){
  const map=t.map||remembered?.map||suggest10(grid.header);
  const options10=Object.fromEntries([[-1,'Unmapped'],...grid.header.map((h,i)=>[i,letters9(i+1)+' · '+h])]);
  show('Match ledger columns',`<div class="gl10"><div class="pair"><strong>${esc(t.file.name)}</strong>${glb('Change file','Import','','link')}</div>${ws}
- <p id="glNotice">${grid.rows.length.toLocaleString()} lines · ${remembered?'Reused matching column layout. ':''}Make sure the signs and columns match your export. Positive signed amounts are debits.</p>
+ ${t.d365?d365Notice10(t.d365):''}<p id="glNotice">${grid.rows.length.toLocaleString()} lines · ${remembered?'Reused matching column layout. ':''}Make sure the signs and columns match your export. Positive signed amounts are debits.</p>
  ${t.formulas?`<div class="warn">Uses ${t.formulas} saved formula results. Recalculate and save in Excel first.</div>`:''}
  <div class="cols">${glKeys.map(k=>pick4('glField'+k,fields10[k][0],options10,map[k])).join('')}
  ${pick4('glFallback','If no company column',{'-1':'Select company',...entities},t.fallback??entity)}</div>
@@ -177,3 +179,26 @@ function companyMap10(t,column){
  return '<h3>Match company codes</h3><p>Choose where each company’s lines belong. Check these assignments on every import.</p><div class="cols">'+unknown.map((s,i)=>pick4('glCompany'+i,s,{'-1':'Choose company',...entities},t.aliases?.get(s)??-1)).join('')+'</div>'
 }
 
+
+// Dynamics 365 GL entries export (GeneralJournalAccountEntryEntity): validate strictly with the
+// d365-file ERP adapter, then hand canonical lines to the normal mapping and preview steps.
+function d365Detect10(text){
+ const head=text.replace(/^\uFEFF/,'').split(/\r?\n/,1)[0].toLowerCase().replace(/[^a-z,]/g,'');
+ return head.split(',').includes('accountingcurrencyamount')&&head.split(',').includes('iscredit')
+}
+async function d365Input10(text){
+ const r=await erpAdapter('d365-file').readGL(text,{});
+ return r.ok?{input:erpToLedgerGrid(r.lines),d365:r}:{input:[],d365:r}
+}
+function d365Notice10(r){
+ const w=r.warnings||[];
+ return `<p>Dynamics 365 GL export recognised. ${r.lines.length.toLocaleString()} lines passed validation: every voucher balances, with no duplicate line IDs, and IsCredit matches the sign.</p>`+
+  (w.length?`<details class="warn"><summary>${w.length} warning${w.length>1?'s':''}</summary><ul>${w.slice(0,20).map(x=>'<li>Row '+x.row+' · '+esc(x.message)+'</li>').join('')}</ul></details>`:'')
+}
+function d365Errors10(file,r){
+ const n=r.meta?.errorCount||r.errors.length;
+ show('Dynamics 365 export rejected',`<div class="gl10"><div class="pair"><strong>${esc(file.name)}</strong>${glb('Choose another file','Import','','link')}</div>
+ <p class="warn">${n.toLocaleString()} problem${n>1?'s':''} found. Nothing was imported. Fix the export and try again.</p>
+ <ul class="errors10">${r.errors.slice(0,25).map(e=>'<li>'+(e.row?'Row '+e.row+' · ':'')+(e.column?esc(e.column)+' · ':'')+esc(e.message)+'</li>').join('')}</ul>
+ ${n>25?'<p>Showing the first 25.</p>':''}<p>Column rules: docs/d365-import.md in the source package.</p></div>`)
+}
