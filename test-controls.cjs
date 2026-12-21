@@ -4,6 +4,12 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
 const {DatabaseSync}=require('node:sqlite');
 const {core,database,createHandler,hashPassword,checkPassword}=require('./worker.cjs');
 
+async function signIn(handler,login,password){
+ const res={writeHead(code,h){this.code=code;this.headers=h||{}},end(text){this.text=text}};
+ await handler({headers:{host:'localhost',origin:'http://localhost','content-type':'application/x-www-form-urlencoded'},url:'/sign-in',method:'POST',async *[Symbol.asyncIterator](){yield Buffer.from(new URLSearchParams({login,password}).toString())}},res);
+ return {...res,cookie:res.headers['Set-Cookie']?.split(';')[0]}
+}
+
 (async()=>{
  // Password hashing
  const pw='correct horse battery staple',h=hashPassword(pw);
@@ -21,7 +27,7 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   const handler=createHandler(store,'<html><script id="local4" type="application/json">null</script></html>','localhost',{},{MERIDIAN_ACCESS_FILE:access});
   async function call(login,pass,url='/',method='GET',body='',session=''){
    const headers={host:'localhost','x-meridian':session,'content-type':'application/json','if-match':String(store.read().version)};
-   if(login)headers.authorization='Basic '+Buffer.from(login+':'+pass).toString('base64');
+   if(login){const s=await signIn(handler,login,pass);if(!s.cookie)return s;headers.cookie=s.cookie}
    const res={writeHead(code){this.code=code},end(text){this.text=text}};
    await handler({headers,url,method,async *[Symbol.asyncIterator](){yield Buffer.from(body)}},res);return res
   }
@@ -42,7 +48,7 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   const saved=store.auditRows(1)[0];
   assert.equal(saved.action,'state saved');assert.equal(saved.login,'ella');assert.equal(saved.workspace,ws);
   assert.equal(JSON.parse(saved.detail).sha256,require('node:crypto').createHash('sha256').update(store.read().data).digest('hex'));
-  const stale=await handler({headers:{host:'localhost','x-meridian':m.session,'content-type':'application/json','if-match':'1',authorization:'Basic '+Buffer.from('ella:'+users[0].pw).toString('base64')},url:'/state',method:'POST',async *[Symbol.asyncIterator](){yield Buffer.from(m.data)}},{writeHead(c){this.code=c},end(){}});
+  const stale=await handler({headers:{host:'localhost','x-meridian':m.session,'content-type':'application/json','if-match':'1',cookie:(await signIn(handler,'ella',users[0].pw)).cookie},url:'/state',method:'POST',async *[Symbol.asyncIterator](){yield Buffer.from(m.data)}},{writeHead(c){this.code=c},end(){}});
   assert(actions().includes('save conflict'));
 
   // Viewer writes are refused and audited
@@ -82,11 +88,12 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   const access=path.join(dir2,'access.json');fs.writeFileSync(access,JSON.stringify(accts));
   const page0='<html><script id="local4" type="application/json">null</script></html>';
   let handler=createHandler(store,page0,'localhost',{},{MERIDIAN_ACCESS_FILE:access});
-  const auth=l=>'Basic '+Buffer.from(l+':approval-password-123456').toString('base64');
+  const cookies=new Map();
+  const auth=async l=>{const k=cookies.get(handler)||cookies.set(handler,{}).get(handler);return k[l]??=(await signIn(handler,l,'approval-password-123456')).cookie};
   async function req(login,method='GET',url='/',body=''){
    const res={writeHead(code){this.code=code},end(text){this.text=text}};
    const session=login&&method!=='GET'?meta(await req(login)).session:'';
-   await handler({headers:{host:'localhost',authorization:auth(login),'x-meridian':session,'content-type':'application/json','if-match':String(store.read().version)},url,method,async *[Symbol.asyncIterator](){yield Buffer.from(body)}},res);return res
+   await handler({headers:{host:'localhost',cookie:await auth(login),'x-meridian':session,'content-type':'application/json','if-match':String(store.read().version)},url,method,async *[Symbol.asyncIterator](){yield Buffer.from(body)}},res);return res
   }
   const meta=r=>JSON.parse(r.text.match(/id="local4" type="application\/json">([^<]*)</)[1]);
   // Load the scoped workspace as a login, change it, save it as that login

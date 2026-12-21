@@ -18,6 +18,11 @@ const xml=txt=>({getElementsByTagNameNS(ns,k){
  return [...txt.matchAll(re)].map(m=>({...xml(m[2]||''),getAttribute(n){return new RegExp('(?:^| )'+n+'="([^"]+)"').exec(m[1])?.[1]??null},textContent:m[2]}))
 }});
 Object.assign(ctx,{File,xml,DecompressionStream});
+async function signIn(handler,login,password){
+ const res={writeHead(code,h){this.code=code;this.headers=h||{}},end(text){this.text=text}};
+ await handler({headers:{host:'localhost',origin:'http://localhost','content-type':'application/x-www-form-urlencoded'},url:'/sign-in',method:'POST',async *[Symbol.asyncIterator](){yield Buffer.from(new URLSearchParams({login,password}).toString())}},res);
+ return {...res,cookie:res.headers['Set-Cookie']?.split(';')[0]}
+}
 async function test20(){
  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'meridian-access-'));
  const access=path.join(dir,'access.json'),book=core.create(),w=book.spaces[0];core.studioFor(w);
@@ -28,11 +33,11 @@ async function test20(){
  const handler=createHandler({read:()=>({data,version:v}),save:s=>{data=s;v++;return true}},html,'localhost',{},{MERIDIAN_ACCESS_FILE:access});
  async function call(user,url='/',method='GET',body='',session=''){
  const headers={host:'localhost','x-meridian':session,'content-type':'application/json','if-match':String(v)};
- if(user)headers.authorization='Basic '+Buffer.from(user.login+':'+user.password).toString('base64');
+ if(user)headers.cookie=user.cookie??=(await signIn(handler,user.login,user.password)).cookie;
  const res={writeHead(code){this.code=code},end(text){this.text=text}};
  await handler({headers,url,method,async *[Symbol.asyncIterator](){yield Buffer.from(body)}},res);return res
  }
- assert.equal((await call(null)).code,401);
+ assert((await call(null)).text.includes('action="/sign-in"'));assert.equal((await call(null,'/state')).code,401);
  for(const u of users){
  const result=await call(u);assert.equal(result.code,200);
  const meta=JSON.parse(result.text.match(/id="local4" type="application\/json">([^<]*)</)[1]);
