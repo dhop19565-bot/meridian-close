@@ -126,14 +126,15 @@ function task(id){
  ${t.deps.length?'<h3>Dependencies</h3>'+t.deps.map(k=>{const d=findTask(month(),k);return '<div>'+b((d.entity===t.entity?'':entities[d.entity]+' · ')+d.name,'open:'+k,d.phase===3?'check':'lock','link')+'</div>'}).join(''):''}
  ${block?'<p>All dependencies must be approved before submission.</p>':''}
  <div class="box"><h3>${t.code? t.code+' · '+esc(codes[t.code]||t.name):'Supporting evidence'}</h3>
- ${t.code?'<div class="cols">'+input('gl','Ledger (£)',amount(t.gl),disable)+input('source','Workpaper (£)',amount(t.source),(t.pp||t.map9||t.link9)?'disabled':disable)+'</div><div class="pair"><small>Difference</small><strong id="difference" class="'+(unexplained(t)?'late':'')+'">'+gbp(gap(t))+'</strong></div>':''}
+ ${t.code?'<div class="cols">'+input('gl','Ledger (£)',amount(t.gl),disable)+input('source','Workpaper (£)',amount(t.source),(t.pp||t.map9||t.link9||t.feed35)?'disabled':disable)+'</div><div class="pair"><small>Difference</small><strong id="difference" class="'+(unexplained(t)?'late':'')+'">'+gbp(gap(t))+'</strong></div>':''}
  ${t.code?itemsBox26(t):''}
+ ${t.code?feedBox35(t,editable):''}
  ${t.case12?caseNote12(t):""}
  ${ppEvidence(t)}
  ${ppPending(t)?'<p class="warn">Review pending invoices before submission.</p>':''}
  ${t.code?b(t.link9?'View linked records':t.map9?'View Excel mapping':'Open workpaper','w9Open:'+t.id,'file'):''}
- ${t.code&&editable&&!t.map9&&!t.link9?excelTools(t):''}
- ${area('proof','Workpaper reference or note',t.proof,(t.pp||t.map9||t.link9)?'disabled':disable)}
+ ${t.code&&editable&&!t.map9&&!t.link9&&!t.feed35?excelTools(t):''}
+ ${area('proof','Workpaper reference or note',t.proof,(t.pp||t.map9||t.link9||t.feed35)?'disabled':disable)}
  ${t.code&&t.auto?'<p>Exact matches with evidence go to review automatically once dependencies clear.</p>':''}
  ${editable?'<div class="tools">'+b('Save evidence','save','','primary')+(!block&&!t.pending9?b('Submit for review','submit'):'')+'</div>':''}</div>
  <div class="tools">
@@ -207,6 +208,7 @@ function action(cmd){
  if(a.startsWith('ab'))return handle8(a,x);
  if(['glWatch','glResults','glStop14','glCheck14','glRead14'].includes(a))return handle14(a,x).catch(error);
  if(service4?.access&&['deskLab','newSpace','makeSpace'].includes(a))throw Error('Workspace switching is restricted.');
+ if(a.startsWith('feed35'))return handleFeed35(a.slice(6),x);
  if(a.startsWith('desk'))return handle15(a,x).catch(error);
  if(a.startsWith('gl'))return handle10(a,x).catch(error);
  if(a.startsWith('w9'))return handle9(a,x).catch(error);
@@ -240,6 +242,7 @@ function action(cmd){
   if(applied&&applied.proof===proof&&applied.value!==source)throw Error('The figure has changed since you read it from Excel. Update the evidence reference or preview the cell again.');
   if(a==='submit'&&t.pending9)throw Error('Resolve all linked app records before sign-off.');
   if(a==='submit'&&stale31(t))throw Error('Bank matching changed. Update this reconciliation from Cash matching first.');
+  if(a==='submit'&&stale35(t))throw Error(stale35(t)+' Update it from the schedules first.');
   if(a==='submit'&&ppPending(t))throw Error('Review outstanding invoices first.');
   const attached=applied&&applied.proof===proof&&applied.value===source;
   if(attached){
@@ -254,6 +257,7 @@ function action(cmd){
   return finish('Evidence saved')
  }
  if(a==='approve'&&stale31(t))throw Error('Bank matching changed after submission. Return this reconciliation to the preparer.');
+ if(a==='approve'&&stale35(t))throw Error(stale35(t)+' Return it to the preparer.');
  if(a==='approve'||a==='start'){act(m,t,who,a);return finish(a==='approve'?'Approved · dependencies updated':'Task started')}
  if(a==='return'||a==='reopen')return show(a==='return'?'Request changes':'Reopen task','<h2>'+esc(t.name)+'</h2><p>Dependent sign-offs will reopen if necessary.</p>'+area('reason','Reason')+b('Confirm','reason:'+a,'','primary'));
  if(a==='reason'){act(m,t,who,x,val('reason').trim());return finish('Returned to preparer')}
