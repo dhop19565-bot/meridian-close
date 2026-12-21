@@ -150,6 +150,12 @@ function reviewChanges(before,after,person){
  for(const [p,m] of Object.entries(after.months||{}))for(const t of m.tasks||[]){
   const was=old.get(p+'/'+t.id),label=p+' · '+(t.name||'task '+t.id),who={period:p,task:t.id,name:t.name,preparer:people[t.owner]??null,reviewer:people[t.reviewer]??null};
   if(was?.phase===2&&t.phase===2&&!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-in-review',message:label+': return the task before changing its preparer or reviewer.'});
+  // Submission is the preparer's act, or automatic (engine rule: matching set to auto, balances agree, not on hold).
+  // The browser can merge quick saves, so an automatic submission may arrive together with its approval.
+  const auto=!!(was?.auto??t.auto)&&!was?.hold&&!!t.code&&t.gl!=null&&t.gl===t.source&&!!t.proof?.trim();
+  if(t.phase===2&&was?.phase!==2&&!auto&&t.owner!==me)violations.push({...who,rule:me<0?'no-identity':'not-preparer',message:label+': only '+(people[t.owner]||'the assigned preparer')+' can submit this.'});
+  // Reviewers do not write the evidence they sign. Prepayment schedules and linked apps restate it after their own reviews.
+  if(was&&was.phase!==3&&me>=0&&t.reviewer===me&&!was.pp&&!t.pp&&!was.link9&&!t.link9&&!same(was,t,['source','proof']))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
   if(was.phase===3){
@@ -160,6 +166,7 @@ function reviewChanges(before,after,person){
   else if(!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-on-approval',message:label+': preparer or reviewer changed in the same save as the approval.'});
   else if(me<0)violations.push({...who,rule:'no-identity',message:label+': your login is not linked to a team member, so it cannot approve.'});
   else if(t.reviewer!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[t.reviewer]||'the assigned reviewer')+' can approve this.'});
+  else if(was.phase!==2&&!auto)violations.push({...who,rule:'skipped-review',message:label+': only a submitted task can be approved.'});
   else approvals.push(who)
  }
  const kept=new Set(Object.entries(after.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>p+'/'+t.id)));

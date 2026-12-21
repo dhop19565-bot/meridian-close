@@ -141,9 +141,22 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   const swap=w=>{[w.people[R],w.people[O]]=[w.people[O],w.people[R]]};
   await refused('oth',swap,'team-changed');
   await refused('oth',(w,ts)=>{w.months[w.period].tasks=ts.filter(t=>t.id!==target.id)},'deleted-after-approval');
-  const open={...structuredClone(target),id:998,phase:2,name:'Fictional second task'};
+  const open={...structuredClone(target),id:998,phase:2,owner:O,name:'Fictional second task'};
   assert.equal((await attempt('oth',(w,ts)=>{ts.push(open)})).code,200);
-  await refused('oth',(w,ts)=>{const t=ts.find(t=>t.id===998);t.reviewer=O},'reassigned-in-review');
+  await refused('oth',(w,ts)=>{const t=ts.find(t=>t.id===998);t.reviewer=target.owner},'reassigned-in-review');
+  // Only the preparer submits, and a reviewer cannot skip, stand in for or supply the evidence to that step
+  const plain={...open,id:997,phase:1,auto:false,hold:false,code:'9997',gl:100,source:100,proof:'Fictional REF'},one=(ts,id=997)=>ts.find(t=>t.id===id);
+  await refused('rev',(w,ts)=>{ts.push({...plain,phase:2})},'not-preparer');
+  assert.equal((await attempt('oth',(w,ts)=>{ts.push(plain,{...plain,id:996,code:'9996',auto:true},{...plain,id:995,code:'9995',auto:true,hold:true})})).code,200);
+  await refused('rev',(w,ts)=>{one(ts).phase=3},'skipped-review');
+  await refused('rev',(w,ts)=>{one(ts).phase=2},'not-preparer');
+  await refused('anon',(w,ts)=>{one(ts).phase=2},'no-identity');
+  await refused('rev',(w,ts)=>{one(ts).proof='Changed by reviewer'},'reviewer-evidence');
+  await refused('rev',(w,ts)=>{const t=one(ts,995);t.hold=false;t.phase=3},'skipped-review');
+  assert.equal((await attempt('oth',(w,ts)=>{one(ts).phase=2})).code,200);
+  assert.equal((await attempt('rev',(w,ts)=>{one(ts).phase=3})).code,200);
+  // Automatic submission and approval merged into one save is the app's own behaviour
+  assert.equal((await attempt('rev',(w,ts)=>{one(ts,996).phase=3})).code,200);
   assert.equal((await attempt('oth',w=>{w.adjust16.push({...adj,uid:'adj-2'})})).code,200);
   await refused('rev',w=>{rec(w,'adjust16','adj-2').value++},'edited-in-review');
   // Variance explanations: own name only, reviewed by someone else, history append-only
