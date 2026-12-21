@@ -29,7 +29,7 @@ function openMissing37(found,source){
  missing37.rows=rows;
  show('Accounts without a reconciliation',`<div class="wp9"><h2>${rows.length} balance sheet account${rows.length===1?'':'s'} not reconciled · ${fmt(db.period,true)}</h2>
  <p>Untick anything that does not need a reconciliation. Each new one starts with its ledger balance from ${esc(source)} and no support, and carries into later months.</p>
- <div class="cols">${input('prefix37','Balance sheet accounts start with',prefixes37())}${b('Update list','missing37List','refresh')}</div>
+ ${input('prefix37','Balance sheet accounts start with',prefixes37())}<div class="tools">${b('Update list','missing37List','refresh')}</div>
  ${rows.map((r,i)=>`<label class="ack9"><input id="missing37${i}" type="checkbox" checked><span>${esc(entities[r.e]+' · '+r.code+' '+r.name)} <b>${gbp(r.gl)}</b></span></label>`).join('')}
  ${other?`<p>${other} account${other>1?'s start':' starts'} with another number and ${other>1?'are':'is'} not listed.</p>`:''}
  ${found.zero?`<p>${found.zero} with a zero balance not listed.</p>`:''}
