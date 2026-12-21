@@ -75,6 +75,6 @@ Export the **Trial balance** list page (General ledger > Inquiries and reports >
 
 ## Not yet done
 
-- Not wired into the UI. The GL screen still uses its generic column mapper.
+- The GL import screen (Import GL) recognises a GL entries CSV by its `AccountingCurrencyAmount` and `IsCredit` headers and validates it here first. If the file is rejected, nothing is staged and the first 25 errors are listed. If it passes, the lines continue through the usual company-code matching and preview. Trial balance import and the GL-to-TB tie-out are not in the UI yet. Excel (.xlsx) D365 exports still use the generic mapper.
 - No live OData adapter. The worker's existing Dynamics reader (`worker.cjs`) covers posted expense lines only.
 - GBP only. Single accounting currency per import.
