@@ -200,6 +200,7 @@ async function signIn(handler,login,password){
   assert.equal((await attempt('oth',(w,ts)=>{const t=one(ts,992);link(t,f1);t.phase=2;t.hold=false})).code,200);
   assert.equal((await attempt('rev',(w,ts)=>{one(ts,992).phase=3})).code,200);
   await refused('oth',w=>{w.adjust16.push({...adj,uid:'adj-lost',file:lost})},'file-missing');
+  await refused('oth',w=>{w.adjust16.push({...adj,uid:'adj-split',splits:[{led:'6100-A',v:1},{led:'6100-B',v:2}]})},'unbalanced');
   // Automatic submission and approval merged into one save is the app's own behaviour
   assert.equal((await attempt('rev',(w,ts)=>{one(ts,996).phase=3})).code,200);
   assert.equal((await attempt('oth',w=>{w.adjust16.push({...adj,uid:'adj-2'})})).code,200);

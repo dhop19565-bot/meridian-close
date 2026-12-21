@@ -32,7 +32,7 @@ async function checkSuggestions(){
  db.period='2026-12';entity=0;adjust16();
  const find=(kind,a)=>queue16.findIndex(r=>r.kind===kind&&r.expense===a),rent=queue16[find('Accrual','602100')];
  assert.equal(rent.vendor,'Rent and rates - Westbury Property Management');assert.equal(rent.value,1450000);assert.equal(rent.led,'602100-BU10-OPS-CC200');assert.equal(rent.warning,'');
- assert.equal(find('Accrual','603100'),-1,'the utility bill has arrived');assert(/several dimensions/.test(queue16[find('Accrual','601100')].warning),'payroll is split by department');
+ assert.equal(find('Accrual','603100'),-1,'the utility bill has arrived');assert(/4 sets of dimensions/.test(queue16[find('Accrual','601100')].warning),'payroll is split by department');
  // Reviewing: dimensions can change, the main account cannot, and an account the ledger has never used is pointed out
  db.actor=0;review16(find('Accrual','602100'));assert(/2100 is not in the imported ledger/.test($('#panel').innerHTML));
  $('#ack16').checked=true;$('#reason16').value='Lease';$('#review16').value='1';
@@ -54,6 +54,16 @@ async function checkSuggestions(){
  const post=(r,lines)=>rows16(db,0,db.period).push(...lines.map(([x,v])=>({e:0,a:x,v,d:lastDate(db.period),j:'GNJL-'+r.kind,text:ref36(r)+' '+r.vendor})));
  post(a,[['602100',1450000],['220100',-1450000]]);post(b,[['130100',3340000],['604100',-3340000]]);
  assert.equal(match25(a).status,'Matched');assert.equal(match25(b).status,'Matched');csv10=was;valid17=valid;
+ // Payroll follows last month's departments. The parts add up to the penny, and either posting layout is confirmed
+ assert.deepEqual(share16(100,[{led:'a',v:1},{led:'b',v:1},{led:'c',v:1}]).map(x=>x.v),[34,33,33]);assert.deepEqual(share16(1,[{led:'a',v:1},{led:'b',v:3}]).map(x=>x.led+x.v),['b1']);
+ db.actor=0;entity=0;adjust16();review16(find('Accrual','601100'));assert(/601100-BU10-SAL-CC300/.test($('#panel').innerHTML)&&!/id="led16"/.test($('#panel').innerHTML));
+ const w0=queue16[find('Accrual','601100')].weights;$('#ack16').checked=true;$('#reason16').value='Payroll';$('#review16').value='1';$('#bal16').value='220100';
+ for(const [bad,why] of [['',/1 to 50/],['601100-A\tx',/positive amount/],['601100-A\t5\n601100-A\t6',/each account once/],['602100-A\t5\n601100-B\t5',/main account 601100/]]){$('#split16').value=bad;await assert.rejects(submit16(false),why)}
+ $('#split16').value=w0.map(x=>x.led+'\t'+amount(x.v)).join('\n');await submit16(false);
+ const pay=db.adjust16[0];assert.equal(pay.splits.length,4);assert.equal(sum9(pay.splits.map(x=>x.v)),pay.value);assert(!pay.weights&&pay.led===w0[0].led);open17(0);assert(/Debit split/.test($('#panel').innerHTML));
+ pay.status='approved';const mine=rows16(db,0,db.period),n0=mine.length,L=journal25(pay).lines;assert.equal(L.length,5);assert.equal(sum9(L.map(l=>l.v)),0);
+ post(pay,L.map(l=>[l.a.split('-')[0],l.v]));assert.equal(match25(pay).status,'Matched');post(pay,[['601100',5]]);assert.equal(match25(pay).status,'Possible duplicate');
+ mine.length=n0;post(pay,[['601100',pay.value],['220100',-pay.value]]);assert.equal(match25(pay).status,'Matched');mine[n0].v--;assert.equal(match25(pay).status,'Mismatch');mine.length=n0;
  // A schedule on the chart's own prepayment account: set once, used by new schedules, deferrals and exports. Schedules already started keep theirs
  const m=month(),old=ppFor(db,m,0),task=m.tasks.find(t=>t.entity===1&&t.code===1200);assert.equal(old.code,1200);
  entity=1;delete task.pp;Object.assign(task,{owner:0,phase:0,source:null,proof:'',code:1201});db.actor=0;page=6;

@@ -329,7 +329,7 @@ function reviewNotes(before,after,people,me,approvals,violations){
 // Review-controlled records outside the close checklist. Each has uid, owner and reviewer (indexes into people) and a status.
 // Content keys must not change while a decision is taken, or after approval without reopening.
 const recordSpecs=[
- {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','led','bal','value','file','owner','reviewer'],check:(r,was)=>was?.export25&&JSON.stringify(r.export25)!==JSON.stringify(was.export25)?['exported','it has been exported, and that record cannot change.']:null},
+ {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','led','bal','splits','value','file','owner','reviewer'],check:(r,was)=>was?.export25&&JSON.stringify(r.export25)!==JSON.stringify(was.export25)?['exported','it has been exported, and that record cannot change.']:r.splits&&(!Array.isArray(r.splits)||!r.splits.every(x=>Number.isSafeInteger(x?.v)&&x.v>0)||r.splits.reduce((n,x)=>n+x.v,0)!==r.value)?['unbalanced','its split does not add up to the amount.']:null},
  {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']},
  // Journals must balance to be reviewed, and an exported one may already be in the ERP, so it is corrected with a new journal.
  {list:'journals36',noun:'Journal',label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','files','owner','reviewer'],check(r,was){

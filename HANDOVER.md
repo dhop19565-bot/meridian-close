@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Merge `feature/prepayment-account` once CI is green. Next: let one suggested accrual split across several dimensions, so payroll-type costs do not need a separate journal.
+1. Merge `feature/split-accruals` once CI is green. Next: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Accruals split across dimensions (Claude Code, branch feature/split-accruals)
+
+- An accrual whose cost was split last month (payroll) is shared in the same proportions. `share16` in dist/adjust16.js allocates whole pennies and always adds up. Stored as `splits` on the adjustment.
+- The preparer edits the split, the reviewer sees it, and the worker refuses one that does not add up (`unbalanced`) or changes after submission.
+- Posting control (`match25`) compares totals by account, so one line per department or one per account both count as posted.
+- The plain CSV for other systems still carries one line per main account.
 
 ### 2026-12-21: Prepayment account is a setting (Claude Code, branch feature/prepayment-account)
 

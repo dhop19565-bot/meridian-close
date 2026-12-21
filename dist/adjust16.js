@@ -12,10 +12,15 @@ const settings16=w=>w.policy16||{prefix:'5,6,7,8',min:250000,credit:'2100',basis
 const months16=/^(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)$/i;
 const party16=text=>String(text||'').replace(/^MJ[A-Z0-9]{10}\s+/,'').split(/\s+/).filter(t=>!/\d/.test(t)&&!months16.test(t.replace(/[^a-z]/gi,''))).join(' ').replace(/^[\s\W]+|(\s+(to|from|for|until|period))+$|[\s\-–:,]+$/gi,'').slice(0,80);
 const who16=(w,l)=>l.party||(w.gl10?.d365codes&&l.v>0?party16(l.text):'');
-// The account and dimensions carrying most of the cost. "mixed" is true when there are others.
-function led16(lines){
- const by=[...group11(lines,l=>l.led||l.a)].map(([k,g])=>[k,g.reduce((n,l)=>n+l.v,0)]).sort((a,b)=>b[1]-a[1]);
- return {led:by[0][0],mixed:by.length>1}
+// Cost by account and dimensions, largest first.
+const led16=lines=>[...group11(lines,l=>l.led||l.a)].map(([led,g])=>({led,v:sum9(g.map(l=>l.v))})).sort((a,b)=>b.v-a.v);
+// Shares an amount over weights in whole pennies. Pennies lost to rounding go to the largest remainders, so the parts add up exactly.
+function share16(value,rows){
+ const total=rows.reduce((n,r)=>n+BigInt(r.v),0n);
+ const parts=rows.map((r,i)=>{const x=BigInt(value)*BigInt(r.v);return {i,led:r.led,v:Number(x/total),rest:x%total}});
+ const left=value-parts.reduce((n,r)=>n+r.v,0);
+ for(const r of [...parts].sort((a,b)=>a.rest===b.rest?a.i-b.i:a.rest>b.rest?-1:1).slice(0,left))r.v++;
+ return parts.filter(r=>r.v).map(({led,v})=>({led,v}))
 }
 function candidates16(w,e,p){
  const policy=settings16(w),now=rows16(w,e,p),src=rev16(w,e,p),out=[];
@@ -31,8 +36,8 @@ function candidates16(w,e,p){
   const value=Math.round(values.reduce((a,b)=>a+b,0)/3);
   if(value<policy.min||!Number.isSafeInteger(value))continue;
   const code=led16(history[0]);
-  const warning=[now.some(x=>x.a===r.a&&!x.party&&!(w.gl10?.d365codes&&x.text)||x.a===policy.credit&&norm16(x.party)===norm16(who(r)))&&'Possible current accrual or uncoded supplier. Check the ledger.',code.mixed&&'Last month was split across several dimensions. This uses the largest. Write a journal instead to split it.'].filter(Boolean).join(' ');
-  out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:who(r),expense:r.a,led:code.led,value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
+  const warning=[now.some(x=>x.a===r.a&&!x.party&&!(w.gl10?.d365codes&&x.text)||x.a===policy.credit&&norm16(x.party)===norm16(who(r)))&&'Possible current accrual or uncoded supplier. Check the ledger.',code.length>1&&'Split across '+code.length+' sets of dimensions, like last month.'].filter(Boolean).join(' ');
+  out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:who(r),expense:r.a,led:code[0].led,...(code.length>1&&{weights:code}),value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
  }
  for(const [i,r] of now.entries()){
   if(!valid(r)||r.v<policy.min||!r.ref)continue;
@@ -97,16 +102,23 @@ function unknown16(w,e,account){
  const rows=Object.entries(w.gl10?.data||{}).filter(([k])=>k.startsWith(e+'/')).flatMap(([,d])=>d.rows),main=account.split('-')[0];
  return rows.some(l=>l.a===main)?'':main+' is not in the imported ledger for this company. Check it exists in D365.'
 }
-const fields16=r=>db.gl10?.d365codes?`<div class="cols">${input('led16','Expense account in D365',r.led||r.expense,'maxlength="60"')}${input('bal16',(r.kind==='Prepayment'?'Prepayment':'Accrual')+' account in D365',balance16(db,r),'maxlength="60"')}</div><p>Include dimensions in your D365 order, for example 602200-BU10-FIN.${[unknown16(db,r.e,balance16(db,r)),schedule16(db,r)].filter(Boolean).map(x=>' <b>'+esc(x)+'</b>').join('')}</p>`:'';
+const fields16=r=>db.gl10?.d365codes?`${r.weights?`<label>Expense split in D365 · account, last month’s cost<textarea id="split16" rows="${Math.min(8,r.weights.length+1)}" maxlength="4000" spellcheck="false">${esc(r.weights.map(x=>x.led+'\t'+amount(x.v)).join('\n'))}</textarea></label><p>The accrual is shared in proportion to these amounts. Edit or remove lines to change it.</p>`:''}<div class="cols">${r.weights?'':input('led16','Expense account in D365',r.led||r.expense,'maxlength="60"')}${input('bal16',(r.kind==='Prepayment'?'Prepayment':'Accrual')+' account in D365',balance16(db,r),'maxlength="60"')}</div><p>Include dimensions in your D365 order, for example 602200-BU10-FIN.${[unknown16(db,r.e,balance16(db,r)),schedule16(db,r)].filter(Boolean).map(x=>' <b>'+esc(x)+'</b>').join('')}</p>`:'';
 // The schedule supports one account, so a deferral posted to another would leave a difference there.
 const schedule16=(w,r)=>{const t=r.kind==='Prepayment'&&ppFor(w,w.months[r.p],r.e);return t?.pp&&balance16(w,r).split('-')[0]!==String(t.code)?'The prepayments schedule is on account '+t.code+'. Post to that account, or the reconciliation will show a difference.':''};
 function accounts16(item){
  if(!db.gl10?.d365codes)return item;
- const led=val('led16').trim(),bal=val('bal16').trim(),pp=item.kind==='Prepayment',ok=/^[A-Za-z0-9][\w.-]{0,59}$/;
- if(!ok.test(led)||!ok.test(bal))throw Error('Enter both D365 accounts, up to 60 characters.');
- if(led.split('-')[0]!==item.expense)throw Error('Keep the expense on main account '+item.expense+'. Only the dimensions can change.');
+ const bal=val('bal16').trim(),pp=item.kind==='Prepayment',ok=/^[A-Za-z0-9][\w.-]{0,59}$/;
+ const {weights,...rest}=item,rows=weights?val('split16').split(/\r?\n/).filter(x=>x.trim()).map((x,i)=>{
+  const m=/^\s*([^\s,;]+)(?:\t|[,;]|\s)\s*(.+)$/.exec(x);let v=0;try{v=m?money10(m[2]):0}catch{}
+  if(!(v>0))throw Error('Split line '+(i+1)+' needs an account and a positive amount.');
+  return {led:m[1],v}
+ }):[{led:val('led16').trim(),v:1}];
+ if(!rows.length||rows.length>50||new Set(rows.map(r=>r.led)).size!==rows.length)throw Error('Use 1 to 50 split lines, each account once.');
+ const led=rows.reduce((a,b)=>b.v>a.v?b:a).led;
+ if(!rows.every(r=>ok.test(r.led))||!ok.test(bal))throw Error('Enter both D365 accounts, up to 60 characters.');
+ if(rows.some(r=>r.led.split('-')[0]!==item.expense))throw Error('Keep the expense on main account '+item.expense+'. Only the dimensions can change.');
  if(bal.split('-')[0]===item.expense)throw Error('Use a balance sheet account for the other side.');
- return {...item,led,bal,...(!pp&&{credit:bal.split('-')[0]})}
+ return {...rest,led,bal,...(rows.length>1&&{splits:share16(item.value,rows)}),...(!pp&&{credit:bal.split('-')[0]})}
 }
 function review16(i){
  const r=queue16[i],pp=r.kind==='Prepayment';
