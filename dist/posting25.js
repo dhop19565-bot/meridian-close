@@ -5,11 +5,12 @@ function go25(id){
  if(id&&i<0)throw Error('Module unavailable.');
  page=14;view16=i+1;panel.close();render()
 }
-// An approved adjustment as a two-line journal, for the D365 file. The prepayment account can be given when exporting, because 1200 is only Meridian's own code.
-const prepaid25=r=>r.export25?.prepaid||'1200';
+// An approved adjustment as a two-line journal, for the D365 file, on the accounts and dimensions that were reviewed.
+// Without a D365 ledger there are none, and the prepayment account is given when exporting, because 1200 is only Meridian's own code.
+const prepaid25=r=>r.bal||r.export25?.prepaid||'1200';
 function journal25(r,prepaid=prepaid25(r)){
  const pp=r.kind==='Prepayment',text=[r.vendor,r.invoice].filter(Boolean).join(' '),line=(a,v)=>({a,v,text});
- return {uid:r.uid,e:r.e,p:r.p,date:lastDate(r.p),name:r.kind+' '+r.vendor,lines:[line(pp?prepaid:r.expense,r.value),line(r.credit,-r.value)],reverse:!pp}
+ return {uid:r.uid,e:r.e,p:r.p,date:lastDate(r.p),name:r.kind+' '+r.vendor,lines:pp?[line(r.bal||prepaid,r.value),line(r.led||r.credit,-r.value)]:[line(r.led||r.expense,r.value),line(r.bal||r.credit,-r.value)],reverse:!pp}
 }
 function match25(r,reverse=false){
  const p=reverse?nextPeriod(r.p):r.p,pp=r.kind==='Prepayment',dr=pp?main36(prepaid25(r)):r.expense,cr=r.credit;
@@ -35,19 +36,20 @@ function export25(){
  for(const r of approved)r.export25={at:new Date().toISOString(),by:db.actor};
  note(month(),null,db.actor,'Journal download requested · '+approved.map(r=>r.uid).join(', '));persist();render()
 }
+const needs25=r=>r.kind==='Prepayment'&&!r.bal;
 function exportBox25(){
  const rows=eligible25(period17());
  if(!rows.length)throw Error('No new journals. Check Posting control for prior requests or posted lines.');
  show('Export adjustments',`<div class="wp9"><h2>${rows.length} approved · ${fmt(db.period,true)}</h2><p>Each adjustment exports once, with the reversal of any accrual. Further copies need a reason.</p>
- ${boxD36(rows,'X25ExportD',(rows.some(r=>r.kind==='Prepayment')?input('prepaid25','Prepayment account in D365',db.d365prepaid||'1200','maxlength="60"'):'')+'<p>Suggested adjustments carry main accounts only. If your D365 accounts require dimensions, set default dimensions there or add them to the file.</p>')}
+ ${boxD36(rows,'X25ExportD',(rows.some(needs25)?input('prepaid25','Prepayment account in D365',db.d365prepaid||'1200','maxlength="60"'):'')+(rows.some(r=>!r.led)?'<p>Some adjustments carry main accounts only. If your D365 accounts require dimensions, set default dimensions there or add them to the file.</p>':''))}
  <div class="box"><h3>Another system</h3><p>One plain CSV with every company, preparers and approvers.</p>${btn15('Download CSV','X25ExportAll','download')}</div></div>`)
 }
 function exportD25(){
- const {rows,journal}=choiceD36(eligible25(period17())),pp=rows.some(r=>r.kind==='Prepayment'),prepaid=pp?val('prepaid25').trim():'';
+ const {rows,journal}=choiceD36(eligible25(period17())),pp=rows.some(needs25),prepaid=pp?val('prepaid25').trim():'';
  if(pp&&!/^[A-Za-z0-9][\w.-]{0,59}$/.test(prepaid))throw Error('Enter the prepayment account used in D365.');
  db.d365journal=journal;if(pp)db.d365prepaid=prepaid;
  fileD36(rows.map(r=>journal25(r,prepaid)),journal,'','adjustments');
- for(const r of rows)r.export25={at:new Date().toISOString(),by:db.actor,journal,...(r.kind==='Prepayment'&&{prepaid})};
+ for(const r of rows)r.export25={at:new Date().toISOString(),by:db.actor,journal,...(needs25(r)&&{prepaid})};
  note(month(),null,db.actor,'D365 journal download requested · '+rows.map(ref36).join(', '));finish(rows.length+' adjustment'+(rows.length>1?'s':'')+' exported')
 }
 function body25(){

@@ -8,31 +8,41 @@ const rev16=(w,e,p)=>periods16(p).map(m=>w.gl10?.data[e+'/'+m]?.id||0).join('/')
 const scope16=()=>entities.map((_,i)=>i).filter(i=>entity<0||i===entity);
 const norm16=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 const settings16=w=>w.policy16||{prefix:'5,6,7,8',min:250000,credit:'2100',basis:'daily'};
+// D365 GL exports have no supplier column, so repeated descriptions stand in for one, without references, numbers and month names.
+const months16=/^(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)$/i;
+const party16=text=>String(text||'').replace(/^MJ[A-Z0-9]{10}\s+/,'').split(/\s+/).filter(t=>!/\d/.test(t)&&!months16.test(t.replace(/[^a-z]/gi,''))).join(' ').replace(/^[\s\W]+|(\s+(to|from|for|until|period))+$|[\s\-–:,]+$/gi,'').slice(0,80);
+const who16=(w,l)=>l.party||(w.gl10?.d365codes&&l.v>0?party16(l.text):'');
+// The account and dimensions carrying most of the cost. "mixed" is true when there are others.
+function led16(lines){
+ const by=[...group11(lines,l=>l.led||l.a)].map(([k,g])=>[k,g.reduce((n,l)=>n+l.v,0)]).sort((a,b)=>b[1]-a[1]);
+ return {led:by[0][0],mixed:by.length>1}
+}
 function candidates16(w,e,p){
  const policy=settings16(w),now=rows16(w,e,p),src=rev16(w,e,p),out=[];
  if(!now.length)return out;
- const valid=r=>r.v>0&&r.party&&policy.prefix.split(',').some(k=>r.a.startsWith(k.trim()));
- const key=r=>JSON.stringify([norm16(r.party),r.a]);
+ const who=l=>who16(w,l),valid=r=>r.v>0&&who(r)&&policy.prefix.split(',').some(k=>r.a.startsWith(k.trim()));
+ const key=r=>JSON.stringify([norm16(who(r)),r.a]);
  const previous=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(valid),key));
- const existing=new Set(now.filter(r=>r.party).map(key));
+ const existing=new Set(now.filter(who).map(key));
  const accepted=w.months[p]?.tasks.find(t=>t.entity===e&&t.pp)?.pp?.items||[];
  for(const [k,group] of previous[0]){
   if(existing.has(k)||!previous.every(g=>g.has(k)))continue;
   const r=group[0],history=previous.map(g=>g.get(k)),values=history.map(lines=>totals10(lines).net);
   const value=Math.round(values.reduce((a,b)=>a+b,0)/3);
   if(value<policy.min||!Number.isSafeInteger(value))continue;
-  const warning=now.some(x=>x.a===r.a&&!x.party||x.a===policy.credit&&norm16(x.party)===norm16(r.party))?'Possible current accrual or uncoded supplier. Check the ledger.':'';
-  out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:r.party,expense:r.a,value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
+  const code=led16(history[0]);
+  const warning=[now.some(x=>x.a===r.a&&!x.party&&!(w.gl10?.d365codes&&x.text)||x.a===policy.credit&&norm16(x.party)===norm16(who(r)))&&'Possible current accrual or uncoded supplier. Check the ledger.',code.mixed&&'Last month was split across several dimensions. This uses the largest. Write a journal instead to split it.'].filter(Boolean).join(' ');
+  out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:who(r),expense:r.a,led:code.led,value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
  }
  for(const [i,r] of now.entries()){
   if(!valid(r)||r.v<policy.min||!r.ref)continue;
   const span=detectDates(r.text||'');
   if(!span.end&&!/\b(annual|prepaid|policy|insurance|licen[cs]e|subscription|cover|quarterly|service period)\b/i.test(r.text||''))continue;
   if(span.end&&span.end<=lastDate(p))continue;
-  const item={vendor:r.party,invoice:r.ref,voucher:r.j,net:r.v,expense:r.a,posted:p,start:span.start,end:span.end,basis:policy.basis,text:r.text||''};
+  const item={vendor:who(r),led:r.led||r.a,invoice:r.ref,voucher:r.j,net:r.v,expense:r.a,posted:p,start:span.start,end:span.end,basis:policy.basis,text:r.text||''};
   const id=key11(e,p,'pp',ppKey(item));
   if(accepted.some(x=>x.status!=='excluded'&&ppKey(x)===ppKey(item))||out.some(x=>x.id===id))continue;
-  const split=now.some((x,j)=>j!==i&&valid(x)&&norm16(x.party)===norm16(r.party)&&norm16(x.ref)===norm16(r.ref));
+  const split=now.some((x,j)=>j!==i&&valid(x)&&norm16(who(x))===norm16(who(r))&&norm16(x.ref)===norm16(r.ref));
   const monthly=item.basis==='monthly'&&span.end&&(span.start.slice(-2)!=='01'||span.end!==lastDate(span.end.slice(0,7)));
   out.push({...item,e,p,id,kind:'Prepayment',src,value:span.end&&!monthly?calc16(item,p):null,credit:r.a,history:[r],reason:span.end?'Future service period':'Confirm service dates',blocked:split,warning:split?'Multiple expense lines for this invoice. Resolve the split in Prepayments.':monthly?'Use daily allocation for partial months.':''})
  }
@@ -81,6 +91,21 @@ function adjust16(){
  <p>Estimates exclude unresolved splits and undated invoices. Verify services were received, check late invoices, contracts, disposals and existing journals before submitting.</p>
  ${skipped.length?`<details><summary>Excluded · ${skipped.length}</summary>${skipped.map(r=>`<p>${esc(r.vendor)} · ${esc(r.note)} ${btn15('Restore','Restore:'+db.adjust16.indexOf(r),'','link')}</p>`).join('')}</details>`:''}`
 }
+// D365 accounts for the exported journal. The expense side keeps its main account, because GL checks compare main accounts.
+const balance16=(w,r)=>r.kind==='Prepayment'?w.d365prepaid||'1200':w.d365accrual||r.credit;
+function unknown16(w,e,account){
+ const rows=Object.entries(w.gl10?.data||{}).filter(([k])=>k.startsWith(e+'/')).flatMap(([,d])=>d.rows),main=account.split('-')[0];
+ return rows.some(l=>l.a===main)?'':main+' is not in the imported ledger for this company. Check it exists in D365.'
+}
+const fields16=r=>db.gl10?.d365codes?`<div class="cols">${input('led16','Expense account in D365',r.led||r.expense,'maxlength="60"')}${input('bal16',(r.kind==='Prepayment'?'Prepayment':'Accrual')+' account in D365',balance16(db,r),'maxlength="60"')}</div><p>Include dimensions in your D365 order, for example 602200-BU10-FIN.${unknown16(db,r.e,balance16(db,r))?' <b>'+esc(unknown16(db,r.e,balance16(db,r)))+'</b>':''}</p>`:'';
+function accounts16(item){
+ if(!db.gl10?.d365codes)return item;
+ const led=val('led16').trim(),bal=val('bal16').trim(),pp=item.kind==='Prepayment',ok=/^[A-Za-z0-9][\w.-]{0,59}$/;
+ if(!ok.test(led)||!ok.test(bal))throw Error('Enter both D365 accounts, up to 60 characters.');
+ if(led.split('-')[0]!==item.expense)throw Error('Keep the expense on main account '+item.expense+'. Only the dimensions can change.');
+ if(bal.split('-')[0]===item.expense)throw Error('Use a balance sheet account for the other side.');
+ return {...item,led,bal,...(!pp&&{credit:bal.split('-')[0]})}
+}
 function review16(i){
  const r=queue16[i],pp=r.kind==='Prepayment';
  draft16={r,w:db,actor:db.actor};
@@ -90,7 +115,7 @@ function review16(i){
  ${pp?`<div class="cols">${input('from16','Service from',r.start,'type="date"')}${input('to16','Service to',r.end,'type="date"')}</div>${pick4('basis16','Allocation',{daily:'Inclusive days',monthly:'Equal complete months'},r.basis)}
  <label>Optional invoice · PDF or text<input id="invoice16" type="file" accept=".pdf,.txt"></label>${area('source16','Invoice text or ledger description',r.text)}
  <div class="tools">${btn15('Read dates locally','Read')}${service4?.ai?btn15('Send text to OpenAI for dates','AI'):''}${btn15('Recalculate','Calc','refresh')}</div><p id="result16">${gbp(r.value)} to defer</p>`:`<p>Mean of ${r.values.map(gbp).join(', ')}. No matching supplier on this account in ${fmt(r.p,true)}.</p>${input('value16','Estimated accrual (£)',amount(r.value))}`}
- ${area('reason16','Basis and evidence reference, or reason to exclude')}${pick4('review16','Reviewer',team,db.actor===db.lead?(db.actor+1)%team.length:db.lead)}
+ ${fields16(r)}${area('reason16','Basis and evidence reference, or reason to exclude')}${pick4('review16','Reviewer',team,db.actor===db.lead?(db.actor+1)%team.length:db.lead)}
  <label class="ack9"><input type="checkbox" id="ack16">I checked the source, coverage, cut-off and existing entries.</label>
  <div class="tools">${btn15('Exclude','Exclude')}${r.blocked?'':btn15('Submit for review','Submit','check','primary')}</div></div>`)
 }
@@ -104,7 +129,7 @@ function checked16(r){
 async function submit16(skip){
  const d=draft16,r=d.r,reviewer=+val('review16'),reason=val('reason16').trim();
  if(!reason||!skip&&(reviewer===db.actor||!team[reviewer]||!$('#ack16').checked||r.blocked))throw Error('Provide a basis and confirm checks with a separate reviewer. Exclusions need a reason.');
- const item=skip?{...r}:r.kind==='Accrual'?{...r,value:money10(val('value16'))}:checked16(r);
+ const item=skip?{...r}:accounts16(r.kind==='Accrual'?{...r,value:money10(val('value16'))}:checked16(r));
  if(!skip&&(!(item.value>0)||item.expense===item.credit&&item.kind==='Accrual'))throw Error('Check the amount and account mapping.');
  if(d.loading)throw Error('Wait for invoice text to load.');
  if(d.busy)return;
@@ -113,6 +138,7 @@ async function submit16(skip){
   if(!skip&&d.file)item.file=await archiveFile(d.file);
   if(!panel.open||d!==draft16||d.w!==db||d.actor!==db.actor||r.p!==db.period||r.src!==rev16(db,r.e,r.p)||db.adjust16?.some(a=>a.id===r.id&&a.src===r.src&&a.status!=='returned'))throw Error('Refresh this proposal first.');
   (db.adjust16??=[]).unshift({...item,owner:db.actor,reviewer,note:reason,status:skip?'excluded':'submitted',uid:crypto.randomUUID(),at:new Date().toISOString()});
+  if(!skip&&item.bal)db[item.kind==='Prepayment'?'d365prepaid':'d365accrual']=item.bal;
   note(month(),null,db.actor,(skip?'Excluded ':'Submitted ')+r.kind+' · '+r.vendor+' · '+reason);
   draft16=null;finish(skip?'Excluded with reason':'Submitted to '+team[reviewer])
  }finally{d.busy=false}

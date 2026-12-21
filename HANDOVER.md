@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Merge `feature/d365-adjustment-export` once CI is green. Next: let suggested accruals and deferrals carry dimensions. Prepayment schedules are still tied to account 1200 inside Meridian, so a D365 chart needs that made configurable.
+1. Merge `feature/adjustment-dimensions` once CI is green. Next: prepayment schedules are still tied to account 1200 inside Meridian, so a D365 chart needs that made configurable.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,15 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Suggested accruals and deferrals from a D365 ledger (Claude Code, branch feature/adjustment-dimensions)
+
+- Found: a D365 GL export has no supplier column, so Meridian never suggested an accrual or deferral from one. The export added in PR 24 had nothing to export for D365 users.
+- dist/adjust16.js `who16`/`party16`: for a D365 ledger, a repeated description stands in for the supplier. Other ledgers are unchanged.
+- GL lines keep the account with dimensions (`led`) when it adds something. Adjustments carry `led` (expense) and `bal` (balance sheet side). Both are content the worker protects (worker.cjs `recordSpecs`).
+- The export no longer asks for a prepayment account when the reviewed adjustment has one.
+- New test-d365-suggestions.cjs. Also run in Chromium with the synthetic D365 ledger.
+- Limits: one dimension combination per adjustment, and a description that changes each month is not recognised.
 
 ### 2026-12-21: D365 file for suggested accruals and deferrals (Claude Code, branch feature/d365-adjustment-export)
 

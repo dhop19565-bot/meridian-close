@@ -57,8 +57,8 @@ function journals17(){
 function open17(i){
  const r=db.adjust16[i],can=r.reviewer===db.actor&&r.status==='submitted';
  show('Review journal · '+entities[r.e],`<div class="wp9"><h2>${esc(r.vendor)} · ${gbp(r.value)}</h2><p>${state17(r)} · Prepared by ${esc(team[r.owner])} · ${esc(r.p)}</p>
- <div class="tie9"><div><small>Debit</small>${esc(r.kind==='Accrual'?r.expense:'1200')}</div><div><small>Credit</small>${esc(r.credit)}</div><div><small>Difference</small>£0.00</div></div>
- <p>${esc(r.note)}</p>${r.kind==='Prepayment'?`<p>${esc(r.invoice)} · ${r.start} to ${r.end} · ${r.basis} · ${gbp(r.net)}</p><p>${esc(r.text)}</p>`:`<p>Three-month estimate ${gbp(Math.round(r.values.reduce((a,v)=>a+v,0)/3))} · Reverses ${nextPeriod(r.p)}-01</p>`}
+ <div class="tie9"><div><small>Debit</small>${esc(r.kind==='Accrual'?r.led||r.expense:r.bal||'1200')}</div><div><small>Credit</small>${esc(r.kind==='Accrual'?r.bal||r.credit:r.led||r.credit)}</div><div><small>Difference</small>£0.00</div></div>
+ ${r.bal&&unknown16(db,r.e,r.bal)?`<p class="warn">${esc(unknown16(db,r.e,r.bal))}</p>`:''}<p>${esc(r.note)}</p>${r.kind==='Prepayment'?`<p>${esc(r.invoice)} · ${r.start} to ${r.end} · ${r.basis} · ${gbp(r.net)}</p><p>${esc(r.text)}</p>`:`<p>Three-month estimate ${gbp(Math.round(r.values.reduce((a,v)=>a+v,0)/3))} · Reverses ${nextPeriod(r.p)}-01</p>`}
  ${r.history.map(x=>`<div class="pair log"><span>${esc(x.d+' · '+x.j+' · '+(x.text||''))}</span><strong>${gbp(x.v)}</strong></div>`).join('')}
  ${r.file?btn15('Original invoice','JFile:'+i,'download'):''}
  ${state17(r)==='Recheck'?'<p class="warn">Inputs changed. Export blocked. Review the latest ledger and workpaper separately. Check already exported entries before making corrections.</p>':''}
