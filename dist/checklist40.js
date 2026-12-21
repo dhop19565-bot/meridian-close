@@ -4,14 +4,20 @@ let import40=null;
 const head40=['Company','Task','Preparer','Reviewer','Due','Account','Depends on','Instructions','Prep minutes','Review minutes'];
 const names40={company:['company','entity','legal entity'],task:['task','task name','checklist item','name','title'],prep:['preparer','owner','assignee','assigned to','prepared by'],review:['reviewer','approver','reviewed by'],due:['due','due day','deadline','business day','working day','bd','wd','due date'],code:['account','gl account','account number','main account'],deps:['depends on','dependencies','predecessors','dependency'],desc:['instructions','description','notes','details'],prepMins:['prep minutes'],reviewMins:['review minutes']};
 const norm40=s=>String(s??'').trim().toLowerCase().replace(/\s+/g,' ');
+// ISO, UK or Excel date to ISO, or an error.
+function anyDate40(v,century=false){
+ v=String(v??'').trim();
+ const uk=/^(\d{1,2})[/.-](\d{1,2})[/.-](20\d{2})$/.exec(v),date=/^\d{5}(\.\d+)?$/.test(v)?iso(new Date(Date.UTC(1899,11,30)+(Math.floor(Number(v))+(century?1462:0))*864e5)):uk?uk[3]+'-'+uk[2].padStart(2,'0')+'-'+uk[1].padStart(2,'0'):v.slice(0,10);
+ if(!dateOK(date))throw Error('"'+v+'" is not a date.');
+ return date
+}
 // "BD+3", "WD 3", "3", "-2", a date, or an Excel date number. Dates become the working day they fall on, so the task rolls forward.
 function due40(v,p,century=false){
  v=String(v??'').trim();
  const n=/^(?:[bw]d)?\s*([+-]?)\s*(\d{1,2})$/i.exec(v);
  let bd=n?Number((n[1]==='-'?'-':'')+n[2]):null;
  if(bd===null){
-  const uk=/^(\d{1,2})[/.](\d{1,2})[/.](20\d{2})$/.exec(v),date=/^\d{5}(\.0+)?$/.test(v)?iso(new Date(Date.UTC(1899,11,30)+(Number(v)+(century?1462:0))*864e5)):uk?uk[3]+'-'+uk[2].padStart(2,'0')+'-'+uk[1].padStart(2,'0'):v;
-  if(!dateOK(date))throw Error('due "'+v+'" is not a working day such as BD+3, or a date.');
+  let date;try{date=anyDate40(v,century)}catch{throw Error('due "'+v+'" is not a working day such as BD+3, or a date.')}
   bd=bdOf39(p,date);if(deadline(p,bd)!==date)throw Error('due date '+date+' is not a working day.')
  }
  if(Math.abs(bd)>25)throw Error('due must be within 25 working days of month end.');

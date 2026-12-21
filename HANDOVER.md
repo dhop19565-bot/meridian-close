@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: match transactions between any two sources. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: information requests with due dates and files. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Match any two sources (Claude Code, branch feature/match-any)
+
+- Finance desk > Matching (dist/match41.js, `db.match41`). Each side is a GL account or a CSV or Excel file. Rules, strictest first: reference (many to many), reference quoted in the description, same amount within N days, reference within a tolerance. An ambiguous line is never matched.
+- Lines are identified by content, so matches survive a refreshed ledger. A match whose line has gone is listed, not hidden.
+- Unmatched lines come forward live from last month's set of the same name.
+- Bank statements stay in dist/bank31.js, which also updates the bank reconciliation. Matching sets do not update a reconciliation yet.
+- Tests: test-matching.cjs.
 
 ### 2026-12-21: Checklist import and bulk edits (Claude Code, branch feature/checklist-import)
 
