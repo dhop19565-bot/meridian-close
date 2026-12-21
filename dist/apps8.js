@@ -118,10 +118,10 @@ function handle8(a,x=''){
   const [pg,id]=x.split('|');custom=pg;page=8;search4=appFilter8='';render();return form8(id)
  }
  if(a==='abRecord'||a==='abExample')return form8(x,a==='abExample');
- if(a==='abPrepare'){db.actor=selectedPage().owner;persist();render();return form8('',x==='sample')}
+ if(a==='abPrepare'){actAs(selectedPage().owner);persist();render();return form8('',x==='sample')}
  if(a==='abSave'||a==='abSubmit')return save8(x,a==='abSubmit').catch(error);
  if(a==='abSwitch'){
-  const row=row8(x);db.actor=row.status==='submitted'?row.reviewer:row.owner;persist();render();return form8(x)
+  const row=row8(x);actAs(row.status==='submitted'?row.reviewer:row.owner);persist();render();return form8(x)
  }
  if(['abApprove','abReturn','abReopen'].includes(a)){
   const pg=selectedPage(),r=row8(x);decide8(db,pg,r,a.slice(2).toLowerCase(),val('reason8'));

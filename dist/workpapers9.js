@@ -200,7 +200,7 @@ async function handle9(a,x){
  case 'w9Open':return open9(+x);
  case 'w9Filter':filter9=+x;return render();
  case 'w9Export':return exportGrid('Workpapers-'+db.period+'.csv',[['Period','Company','Account','Preparer','Source','Ledger GBP','Support GBP','Difference GBP','Check','Task status','Reference'],...list9().filter(t=>!filter9||status9(t)===filter9).map(t=>[db.period,entities[t.entity],t.code,team[t.owner],origin9(t),amount(t.gl),amount(t.source),amount(gap(t)),names9[status9(t)],states[taskStatus(month(),t)],t.proof])]);
- case 'w9Switch':db.actor=t.owner;persist();render();return open9(t.id);
+ case 'w9Switch':actAs(t.owner);persist();render();return open9(t.id);
  case 'w9Demo':if(example9(t))return load9(t,sampleFile9(),true);return;
  case 'w9Choose':return choose9(t);
  case 'w9App':custom=t.link9.app;page=8;entity=t.entity;search4=appFilter8='';panel.close();return render();

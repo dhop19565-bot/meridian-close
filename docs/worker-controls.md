@@ -18,6 +18,7 @@ Set `MERIDIAN_ACCESS_FILE` to a private JSON array, kept outside the project:
 - The session is a random value in an `HttpOnly`, `SameSite=Strict` cookie. The worker keeps only its hash, in memory, so restarting the worker signs everyone out.
 - A session ends after 60 minutes without activity, or 12 hours after signing in. Background checks for new versions do not count as activity.
 - If a session ends with unsaved work, the page keeps it. Sign in again in a new tab as the same person and the work is saved.
+- The app acts as the team member linked to the login (`person`). The profile picker and "Switch to" buttons are gone for that person. Logins with no linked team member keep the picker, but cannot approve.
 - **Sign out** is at the bottom of the menu. It ends the session on the server.
 - This is plain HTTP on loopback only, so the cookie is not marked `Secure`. Never expose the port to a network.
 

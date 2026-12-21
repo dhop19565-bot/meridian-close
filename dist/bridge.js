@@ -63,3 +63,14 @@ async function signOut4(){
  if(!response.ok&&response.status!==401)throw Error('Could not sign out. Try again.');
  location.reload()
 }
+// Who the app acts as. With a login linked to a team member that person is fixed; otherwise the demo profile picker decides.
+// The worker checks every save as well, so this keeps the screen honest rather than being the control.
+function me4(){
+ const person=service4?.access?.person,i=person?team.indexOf(person):-1;
+ return i<0?null:i
+}
+function actAs(i){
+ const me=me4();
+ if(me!==null&&i!==me)throw Error('This step belongs to '+team[i]+'. They need to sign in to do it.');
+ db.actor=i
+}

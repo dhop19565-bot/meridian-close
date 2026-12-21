@@ -23,7 +23,7 @@ function prepayView(){
  if(!t)return `<div class="surface empty">No 1200 reconciliation for ${company}.<br><br>${b('Add prepayments task','ppCreate','plus','primary')}</div>`;
  if(!t.pp)return `<div class="surface intro"><h2>Prepayments · ${company}</h2><p>Start an invoice schedule for account 1200. It will become the supporting figure for this reconciliation. Any uploaded originals stay in the file history. The ledger stays independent.</p>
  ${t.source!==null?'<p class="warn">This replaces the existing workpaper amount of '+gbp(t.source)+' with an empty schedule. Enter outstanding cover before submitting.</p>':''}
- ${ppEdit(t)?b('Start schedule','ppStart','plus','primary'):b('Open task to switch profile or reopen','open:'+t.id,'list','primary')}</div>`;
+ ${ppEdit(t)?b('Start schedule','ppStart','plus','primary'):b('Open task','open:'+t.id,'list','primary')}</div>`;
  const {items,versions}=t.pp,totals=ppTotals(items,db.period);
  const waiting=items.filter(r=>r.status==='pending'),ready=waiting.filter(r=>!validItem(r)&&r.posted===db.period&&r.end>lastDate(db.period));
  const excluded=items.filter(r=>r.status==='excluded');
@@ -189,7 +189,7 @@ function v3Action(a,x){
   t.pp={items:[],versions:[]};t.auto=false;refreshPP(m,t,db.period,db.actor,'Created prepayment schedule');
   return finish('Schedule started');
  case 'ppTab':ppTab=i;return render();
- case 'ppSwitch':db.actor=t.owner;return finish('Switched to preparer');
+ case 'ppSwitch':actAs(t.owner);return finish('Switched to preparer');
  case 'ppScan':return scanDialog();
  case 'ppDemo':return addBatch(t,sampleInvoices.map(s=>({...scanText(s,db.period),demo:true})));
  case 'ppRun':return scanBatch().catch(error);

@@ -75,7 +75,7 @@ function handle17(a,x){
   note(month(),null,db.actor,'Retired stale journal '+r.vendor+' · '+reason);return finish('Journal retired · review any related schedule separately')
  }
  if(a==='File')return original(r.file).then(bytes=>fileOut(r.file.name,bytes,'application/octet-stream'));
- if(a==='Switch'){db.actor=r.reviewer;persist();render();return open17(+x)}
+ if(a==='Switch'){actAs(r.reviewer);persist();render();return open17(+x)}
  if(a==='Open')return open17(+x);
  if(['Approve','Return'].includes(a)){decide17(r,a==='Approve',val('reply17'));finish('Decision saved · no posting made')}
 }

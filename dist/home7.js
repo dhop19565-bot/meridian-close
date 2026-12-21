@@ -200,7 +200,7 @@ function handle7(a,x){
  }
  if(a==='h7Finding')return finding7(x);
  if(a==='h7Switch'||a==='h7Owner'){
-  db.actor=a==='h7Owner'?f.agent.owner:detail7(db,f).t.owner;persist();render();return finding7(x)
+  actAs(a==='h7Owner'?f.agent.owner:detail7(db,f).t.owner);persist();render();return finding7(x)
  }
  if(a==='h7Row'){
   const {t,row}=detail7(db,f);entity=f.entity;ppCompany=entity;page=6;ppTab=row.status==='pending'?1:row.status==='excluded'?2:0;render();return invoiceForm(t.pp.items.indexOf(row))
