@@ -45,6 +45,13 @@ Link each login to a team member with `"person": "Maya Patel"` (it must match a 
 
 Accepted approvals are logged as `task approved` (period, task, preparer, reviewer, login). Refusals are logged as `approval refused` with the rule.
 
+### Locked months
+
+- Only the workspace's close lead can lock or unlock a month (`not-lead`). It locks once every task and journal is approved and earlier months are locked (`not-ready`).
+- Nothing in a locked month can change, including imported ledgers, bank statements, adjustments, journals and variance notes (`locked`). The folder intake leaves out lines for a locked month and says so.
+- Unlocking needs a reason and starts with the latest locked month. Both are audited as `month locked` and `month unlocked`.
+- Only the lead can hand over the role. If the lead has left, stop the worker and run `node worker.cjs --set-lead "<workspace id>" "<team member>"`. It is audited as `lead set`.
+
 ### Adjustments, schedules and journal export requests
 
 The same check covers Finance desk adjustment proposals (`adjust16`, approved in Approvals) and register schedules (`schedules27`: leases, contracts, bills and the other registers). Records are matched by `uid`. A save is refused when a record:

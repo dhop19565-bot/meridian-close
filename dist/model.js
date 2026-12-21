@@ -89,6 +89,36 @@ function closePoint(m,t,who,uid){
  if(!mayClose(t,p,who))throw Error('Only the person who raised this note, or the reviewer, can clear it.');
  p.closed={by:who,at:new Date().toISOString()};note(m,t,who,'Cleared a review note · '+p.text);automate(m)
 }
+// Month lock. Months are locked in order by the close lead and unlocked latest first, so a locked month never rests on an open one.
+const locked=(w,p)=>!!w.months[p]?.lock38;
+// Everything that belongs to one month. Two seals differ if anything in it changed. The lock itself is left out.
+function monthSeal(w,p){
+ const {lock38,lockLog38,...m}=w.months[p],of=(list,k='p')=>(list||[]).filter(r=>r[k]===p),pick=(o,test)=>Object.entries(o||{}).filter(([k])=>test(k)).sort(([a],[b])=>a<b?-1:1);
+ return JSON.stringify([m,of(w.adjust16),of(w.journals36),of(w.bank31),of(w.studio?.runs,'period'),(w.studio?.pages||[]).map(g=>of(g.rows,'period')).filter(r=>r.length),
+  pick(w.gl10?.data,k=>k.endsWith('/'+p)),pick(w.gl10?.notes,k=>k.startsWith('["'+p+'"'))])
+}
+function lockProblems(w,p){
+ const m=w.months[p],count=(n,one,many)=>n?[n+' '+(n===1?one:many)]:[],of=(list,states)=>(list||[]).filter(r=>r.p===p&&states.includes(r.status)).length;
+ return [...(m.tasks.length?[]:['This month has no tasks']),...count(m.tasks.filter(t=>t.phase!==3).length,'task is not approved','tasks are not approved'),
+  ...count(of(w.adjust16,['submitted']),'suggested adjustment is waiting for review','suggested adjustments are waiting for review'),
+  ...count(of(w.journals36,['draft','submitted','returned']),'journal is not approved','journals are not approved'),
+  ...Object.keys(w.months).filter(k=>k<p&&!w.months[k].lock38).sort().map(k=>k+' needs to be locked first')]
+}
+function setLock(w,p,who){
+ if(who!==w.lead)throw Error('Only the close lead can lock a month.');
+ if(locked(w,p))throw Error('This month is already locked.');
+ const left=lockProblems(w,p);if(left.length)throw Error(left[0]+'.');
+ const m=w.months[p],at=new Date().toISOString();
+ m.lock38={by:who,at};(m.lockLog38??=[]).push({action:'Locked',by:who,at,reason:''})
+}
+function unlockMonth(w,p,who,reason){
+ reason=String(reason??'').trim();
+ if(who!==w.lead)throw Error('Only the close lead can unlock a month.');
+ if(!locked(w,p))throw Error('This month is not locked.');
+ if(!reason)throw Error('Give a reason for unlocking.');
+ const later=Object.keys(w.months).filter(k=>k>p&&locked(w,k)).sort().at(-1);if(later)throw Error('Unlock '+later+' first.');
+ const m=w.months[p];m.lock38=null;m.lockLog38.push({action:'Unlocked',by:who,at:new Date().toISOString(),reason})
+}
 const itemNote=t=>explained(t)?' · '+gbp(gap(t))+' difference explained by '+openItems(t).length+' open item'+(openItems(t).length>1?'s':''):'';
 function act(m,t,who,action,reason=''){
  if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');

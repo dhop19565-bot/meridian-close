@@ -44,12 +44,12 @@ panel.addEventListener?.('cancel',e=>{if(board6&&$('#canvas6')){e.preventDefault
 panel.addEventListener?.('close',()=>{excelChoice=null;staged=null;wpPending=null;draft9=null;draft16=null;stageGL10=input10=batch10=null});
 function persist(){
  if(service4?.access?.role==='viewer'){temporary=true;return}
- sweep4(db,db.period);
- if(service4){queued4=encodeBook(book);push4();return}
+ guard39();sweep4(db,db.period);remember39();
+ if(service4){queued4=good39;push4();return}
 
  try{
   if(localStorage.getItem(key)!==cache){location.reload();return}
-  const saved=encodeBook(book);localStorage.setItem(key,saved);cache=saved;temporary=false
+  const saved=good39;localStorage.setItem(key,saved);cache=saved;temporary=false
  }catch{temporary=true}
 }
 function toast(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').style.display='block';timer=setTimeout(()=>$('#toast').style.display='none',3400)}
@@ -362,6 +362,7 @@ document.addEventListener('input',e=>{
  }
 });
 render();
+remember39();
 watch4();
 if(typeof window!=='undefined'&&!service4)window.setInterval(()=>{
  if(!panel.open&&sweep4(db,db.period).length){persist();render()}
