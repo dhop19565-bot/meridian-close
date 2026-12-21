@@ -40,12 +40,14 @@ function bank31(){
   return `<div class="item16"><strong>${esc(entities[s.e])} · ${esc(s.a)}</strong><span>${d.stale?'GL changed · recheck':d.b.length+' bank / '+d.g.length+' GL open'}</span><strong>${gbp(d.delta)}</strong>${btn15('Match','X31Open:'+s.id,'right','link')}</div>`
  }).join('')||'<p class="row24">CSV columns · id, date, amount, description. Use YYYY-MM-DD and signed GBP.</p>'}</div>`
 }
+// The same rules the bank rec agent uses, tried on a copy.
+function tips31(s){const copy={...s,groups:[...s.groups]};rules51(copy);return copy.groups.slice(s.groups.length)}
 function matchPanel31(s){
- const d=recon31(s);
+ const d=recon31(s),ready=d.stale?0:tips31(s).length,weak=d.groups.filter(g=>g.weak).length;
  const side=(k,title,idx,arr)=>`<h3>${title} · ${idx.length} open</h3>${idx.slice(0,500).map(i=>`<label class="ack9"><input id="pick31${k}${i}" type="checkbox"><span>${esc([arr[i].d,arr[i].j||arr[i].id,arr[i].text].join(' · '))} <b>${gbp(arr[i].v)}</b></span></label>`).join('')}${idx.length>500?'First 500 open lines shown. Match to reveal more.':''}`;
- show('Cash matching · '+entities[s.e],`<div class="wp9"><h2>${esc(s.a)} · ${gbp(d.delta)} difference</h2>${d.stale?`<p>The GL changed. Clear the old links and check the new extract.</p>${btn15('Reset links','X31Reset:'+s.id)}`:`<p>Unique matches require the same date and amount. For splits, select any number of lines on each side that total to the same signed amount.</p>
+ show('Cash matching · '+entities[s.e],`<div class="wp9"><h2>${esc(s.a)} · ${gbp(d.delta)} difference</h2>${d.stale?`<p>The GL changed. Clear the old links and check the new extract.</p>${btn15('Reset links','X31Reset:'+s.id)}`:`<p>The rules use the date, amount, name and any quoted reference. When two lines fit equally well they are left for you.${weak?' <strong>'+weak+' matches</strong> agree on the amount but not the name. Check those below.':''} For splits, select any number of lines on each side that total to the same signed amount.</p>
  ${task31(s)?`<div class="box"><h3>Bank reconciliation</h3><p>Uses the closing balance below as support and turns the ${d.b.length+d.g.length} unmatched lines into open items.</p>${input('closing31','Closing balance on the statement (£)',s.closing==null?'':amount(s.closing),'inputmode="decimal"')}${agent50(db,task31(s).owner)?`<p>${esc(team[task31(s).owner])} prepares this reconciliation. Save the closing balance and it will do the rest.</p>${btn15('Save closing balance','X31Closing:'+s.id,'check')}`:btn15('Update bank reconciliation','X31Feed:'+s.id,'check')}</div>`:`<p>No reconciliation task exists for this account, so matches cannot feed it.</p>`}
- <div class="tools">${d.auto.length?btn15('Match '+d.auto.length+' unique pairs','X31Auto:'+s.id,'check'):''}${btn15('Link selection','X31Link:'+s.id,'check','primary')}${btn15('CSV','X31CSV:'+s.id,'download')}</div>
+ <div class="tools">${ready?btn15('Match '+ready+' line'+(ready===1?'':'s')+' by rule','X31Auto:'+s.id,'check'):''}${btn15('Link selection','X31Link:'+s.id,'check','primary')}${btn15('CSV','X31CSV:'+s.id,'download')}</div>
  ${side('b','Statement',d.b,s.bank)}${side('g','Ledger',d.g,d.gl)}
  ${d.b.length?input('offset31','Offset account for selected unrecorded bank items','')+btn15('Draft journal CSV','X31Draft:'+s.id,'download'):''}
  <h3>Matched groups · ${d.groups.length}</h3>${d.groups.map(g=>`<div class="pair log"><span>${esc(g.b.map(i=>s.bank[i].id).join(', '))} ↔ ${esc(g.g.map(i=>d.gl[i].j).join(', '))} · ${gbp(sum9(g.b.map(i=>s.bank[i].v)))}${g.how?`<small>${esc(g.how+(g.why?' · '+g.why:''))}</small>`:''}</span>${btn15('Undo','X31Undo:'+s.id+'|'+g.id)}</div>`).join('')}`}</div>`)
@@ -124,7 +126,7 @@ async function handle31(a,x=''){
  if(a==='CSV')return csv10('Cash-'+s.p,csv31(s));
  if(a==='Reset'){s.groups=[];s.revision=db.gl10?.data[s.e+'/'+s.p]?.id}
  else if(d.stale)throw Error('Recheck ledger first.');
- else if(a==='Auto')s.groups.push(...d.auto.map(m=>({...m,id:id4(),by:db.actor,at:new Date().toISOString()})));
+ else if(a==='Auto')s.groups.push(...tips31(s));
  else if(a==='Link')link31(s,selected('b'),selected('g'));
  else if(a==='Feed'){
   const raw=val('closing31').trim();if(!raw)throw Error('Enter the closing balance shown on the statement.');

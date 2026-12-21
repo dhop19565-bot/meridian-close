@@ -2,50 +2,59 @@
 // Bank rec agent. It prepares a bank reconciliation it has been given, and a person approves it.
 // Rules do the matching. AI only sees what the rules leave over, and only proposes: every proposal is checked here before it is used.
 // No browser code. The worker re-runs feed31 on whatever the agent saves (agents.cjs), so an invented open item is refused.
-const plain51=/^(receipts?|payments?|paid|from|with|bank|bacs|chaps|faster|transfer|direct|debit|credit|card|limited|services?|invoice|inv|the|and|for|to|ref|reference|january|february|march|april|june|july|august|september|october|november|december)$/;
+const plain51=/^(receipts?|rcpts?|payments?|pymts?|pmts?|ltd|plc|llp|paid|from|with|bank|bacs|chaps|faster|transfer|direct|debit|credit|card|limited|services?|invoice|inv|the|and|for|to|ref|reference|january|february|march|april|june|july|august|september|october|november|december)$/;
 const words51=s=>new Set(norm16(s).split(/[^a-z0-9]+/).filter(x=>x.length>=3&&!plain51.test(x)&&!/^\d{1,4}$/.test(x)));
 const named51=s=>[...words51(s)].some(x=>/[a-z]/.test(x));
 const lineText51=l=>[l.text,l.party,l.ref].filter(Boolean).join(' ');
-const alike51=(bank,l)=>{const a=words51(bank.text+' '+bank.id);return [...words51(lineText51(l))].some(x=>a.has(x)&&/[a-z]/.test(x))};
+// Banks cut long descriptions short, so the last word on a statement line may be only the start of a name.
+const cut51=s=>/([a-z]{3,})$/.exec(norm16(s))?.[1];
+const alike51=(bank,l)=>{const a=words51(bank.text+' '+bank.id),cut=cut51(bank.text);return [...words51(lineText51(l))].some(x=>/[a-z]/.test(x)&&(a.has(x)||cut&&x.startsWith(cut)))};
 const days51=(a,b)=>Math.abs(dayNo(a)-dayNo(b));
 const quotes51=(text,ref)=>{const r=norm16(ref);return r.length>=5&&/\d/.test(r)&&norm16(text).includes(r)};
 const statement51=(t,p)=>(db.bank31||[]).find(s=>s.p===p&&s.e===t.entity&&s.a===String(t.code));
 function match51(s,b,g,how,extra={}){link31(s,b,g);Object.assign(s.groups.at(-1),{how,...extra})}
 // Strictest rule first. Two lines that fit equally well are left for a person unless they are interchangeable copies.
 function rules51(s){
+ // link31 works the whole statement out again for every pair, which is slow on a long one, so open lines are tracked here instead.
+ const first=recon31(s),gl=first.gl,usedB=new Set(first.bUsed.keys()),usedG=new Set(first.gUsed.keys());
+ if(first.stale)throw Error('Recheck ledger first.');
+ const pair=(b,g,how,extra={})=>{
+  if(b.some(i=>usedB.has(i))||g.some(i=>usedG.has(i))||sum9([...b.map(i=>s.bank[i].v),...g.map(i=>-gl[i].v)]))throw Error('Choose available lines from both sources.');
+  b.forEach(i=>usedB.add(i));g.forEach(i=>usedG.add(i));s.groups.push({id:id4(),b,g,by:db.actor,at:new Date().toISOString(),how,...extra})
+ };
  const before=s.groups.length,same=()=>{
   const d=recon31(s),B=group11(d.b,i=>key11(s.bank[i].d,s.bank[i].v)),G=group11(d.g,i=>key11(d.gl[i].d,d.gl[i].v));
   return [...B].filter(([k])=>G.has(k)).map(([k,b])=>({b,g:G.get(k),gl:d.gl}))
  };
  for(const {b,g,gl} of same()){
   const free=new Set(g);
-  if(new Set(g.map(i=>norm16(lineText51(gl[i])))).size===1&&g.length>1){b.slice(0,g.length).forEach((x,k)=>{if(alike51(s.bank[x],gl[g[k]]))match51(s,[x],[g[k]],'Same date, amount and name')});continue}
+  if(new Set(g.map(i=>norm16(lineText51(gl[i])))).size===1&&g.length>1){b.slice(0,g.length).forEach((x,k)=>{if(alike51(s.bank[x],gl[g[k]]))pair([x],[g[k]],'Same date, amount and name')});continue}
   for(const x of b){
    const fit=[...free].filter(i=>alike51(s.bank[x],gl[i]));
-   if(fit.length===1&&b.filter(y=>alike51(s.bank[y],gl[fit[0]])).length===1){match51(s,[x],fit,'Same date, amount and name');free.delete(fit[0])}
+   if(fit.length===1&&b.filter(y=>alike51(s.bank[y],gl[fit[0]])).length===1){pair([x],fit,'Same date, amount and name');free.delete(fit[0])}
   }
  }
  let d=recon31(s);
  for(const [ref,g] of group11(d.g.filter(i=>d.gl[i].ref),i=>norm16(d.gl[i].ref))){
-  const b=recon31(s).b.filter(i=>quotes51(s.bank[i].text,ref));
-  if(b.length&&sum9(b.map(i=>s.bank[i].v))===sum9(g.map(i=>d.gl[i].v)))match51(s,b,g,'Quotes the ledger reference')
+  const b=d.b.filter(i=>!usedB.has(i)&&quotes51(s.bank[i].text,ref));
+  if(b.length&&sum9(b.map(i=>s.bank[i].v))===sum9(g.map(i=>d.gl[i].v)))pair(b,g,'Quotes the ledger reference')
  }
  d=recon31(s);
  const near=(v,date,list,line)=>list.filter(i=>line(i).v===v&&days51(line(i).d,date)<=5),pairs=[];
  // A cost posted twice leaves two copies that fit one payment. Either will do, so take the first and leave the other to be questioned.
  const copies=g=>new Set(g.map(i=>norm16(lineText51(d.gl[i])))).size===1,taken=new Set();
  for(const x of d.b){
-  const l=s.bank[x],g=near(l.v,l.d,d.g,i=>d.gl[i]).filter(i=>!taken.has(i));
-  if(g.length&&copies(g)&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).length===1&&alike51(l,d.gl[g[0]])){pairs.push([x,g[0]]);taken.add(g[0])}
+  const l=s.bank[x],g=near(l.v,l.d,d.g,i=>d.gl[i]).filter(i=>!taken.has(i)&&alike51(l,d.gl[i]));
+  if(g.length&&copies(g)&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).filter(y=>alike51(s.bank[y],d.gl[g[0]])).length===1){pairs.push([x,g[0]]);taken.add(g[0])}
  }
- for(const [x,g] of pairs)match51(s,[x],[g],'Same amount and name within 5 days');
+ for(const [x,g] of pairs)pair([x],[g],'Same amount and name within 5 days');
  // Same amount but nothing in common in the wording. Matched, and called out to the reviewer. The date must be the same,
  // or within 5 days when the statement line has no name on it to disagree with.
- for(const {b,g} of same())if(b.length===1&&g.length===1)match51(s,b,g,'Same date and amount only',{weak:true});
+ for(const {b,g} of same())if(b.length===1&&g.length===1)pair(b,g,'Same date and amount only',{weak:true});
  d=recon31(s);
  for(const x of d.b){
   const l=s.bank[x],g=near(l.v,l.d,d.g,i=>d.gl[i]);
-  if(!named51(l.text)&&g.length===1&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).length===1)match51(s,[x],g,'Same amount within 5 days, no name on the statement',{weak:true})
+  if(!named51(l.text)&&g.length===1&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).length===1)pair([x],g,'Same amount within 5 days, no name on the statement',{weak:true})
  }
  return s.groups.length-before
 }

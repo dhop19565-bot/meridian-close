@@ -15,8 +15,11 @@ function group11(list,key){
  }
  return groups
 }
-const checks11={balance:'Unbalanced voucher',dup:'Possible duplicate',self:'Same poster and approver',missing:'Manual · no approver shown',large:'Large manual posting',weekend:'Weekend date'};
-const reasons11={balance:'The voucher does not net to zero in the imported company month. Check the full extract.',dup:'The same supplier, invoice, account and signed value appear on different vouchers.',self:'The names in the poster and approver fields match. Check the approval history.',missing:'This manual posting has no approver value in the extract. Check the source workflow.',large:'A manual line meets the selected absolute amount threshold.',weekend:'The accounting date is Saturday or Sunday. Confirm the intended period.'};
+const checks11={balance:'Unbalanced voucher',dup:'Possible duplicate',twin:'Same supplier and amount twice',asset:'May be an asset',self:'Same poster and approver',missing:'Manual · no approver shown',large:'Large manual posting',weekend:'Weekend date'};
+const reasons11={balance:'The voucher does not net to zero in the imported company month. Check the full extract.',dup:'The same supplier, invoice, account and signed value appear on different vouchers. Where the extract has no supplier column, the invoice number, account and value are compared.',twin:'Two vouchers have the same supplier name, account and value but different invoice numbers. It may be one bill keyed twice, or two real ones. Pairs that also appeared last month are left out.',asset:'A cost of £2,500 or more whose description reads like buying or installing equipment. Check it against your capitalisation policy.',self:'The names in the poster and approver fields match. Check the approval history.',missing:'This manual posting has no approver value in the extract. Check the source workflow.',large:'A manual line meets the selected absolute amount threshold.',weekend:'The accounting date is Saturday or Sunday. Confirm the intended period.'};
+// Supplier names are typed in different ways, so company endings, punctuation and invoice words are ignored.
+const same11=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w&&!/^(ltd|limited|plc|llp|inv|invoice|no|bill|the)$/.test(w)).join(' ');
+const asset11=s=>(/\b(new|purchase[sd]?|install(ed|ation)?|fit ?out|refurbish(ed|ment)|supply and (fit|install))\b/i.test(s)||/\b(forklift|boiler|server|laptops?|vehicle|van|machine|machinery|racking|furniture|air conditioning)\b/i.test(s))&&!/\b(hire|hosting|rental|rent|leas(e|ing)|service|servicing|maintenance|repairs?|subscription|licen[cs]e|insurance|new (year|starter|hire|joiner)s?)\b/i.test(s);
 function summarize11(groups,p,threshold,basis='month'){
  const prev=basis==='year'?(+p.slice(0,4)-1)+p.slice(4):previous10(p),now=groups.filter(g=>g.p===p),was=groups.filter(g=>g.p===prev);
  const rows=now.flatMap(g=>g.rows),prior=was.flatMap(g=>g.rows);
@@ -25,8 +28,15 @@ function summarize11(groups,p,threshold,basis='month'){
  const index=new Map(rows.map((r,i)=>[r,i]));
  const add=(r,k)=>flags.get(r).push(k);
  const norm=x=>(x||'').trim().toLowerCase().replace(/\s+/g,' ');
- const dup=group11(rows.filter(r=>r.party&&r.ref&&r.v!==0),r=>key11(r.e,norm(r.party),norm(r.ref),r.a,r.v));
+ // Without a supplier column the invoice number has to do, and it must have digits in it to be one.
+ const bill=r=>norm(r.ref).replace(/[^a-z0-9]/g,'').replace(/^(invoice|inv)(?=\d)/,'');
+ const dup=group11(rows.filter(r=>r.ref&&r.v!==0&&(r.party||/\d{3}/.test(r.ref))),r=>key11(r.e,same11(r.party),bill(r),r.a,r.v));
  for(const set of dup.values())if(new Set(set.map(x=>x.j)).size>1)for(const r of set)add(r,'dup');
+ // Costs only: the same bill keyed under another invoice number.
+ const cost=r=>r.v>0&&(typeof settings16==='function'?settings16(db).prefix:'5,6,7,8').split(',').some(k=>r.a.startsWith(k.trim())),named=r=>same11(r.party||(typeof party16==='function'?party16(r.text):''));
+ const twins=list=>group11(list.filter(r=>r.ref&&r.v>=10000&&cost(r)&&named(r)),r=>key11(r.e,named(r),r.a,r.v)),usual=twins(prior);
+ for(const [k,set] of twins(rows))if(set.length===2&&set[0].j!==set[1].j&&bill(set[0])!==bill(set[1])&&!(usual.get(k)?.length>1))for(const r of set)add(r,'twin');
+ for(const r of rows)if(r.v>=250000&&cost(r)&&asset11(r.text||''))add(r,'asset');
  for(const entries of journals.values())if(totals10(entries).net!==0)for(const r of entries)add(r,'balance');
  for(const r of rows){
   if(r.by&&r.ok&&norm(r.by)===norm(r.ok))add(r,'self');
@@ -136,7 +146,7 @@ function journal11(idx,back=false){
  const d=data11,r=d.rows[idx],rows=d.journals.get(voucher11(r)),s=totals10(rows);
  const flags=[...new Set(rows.flatMap(x=>d.flags.get(x)))];
  show('Voucher · '+entities[r.e],`<div class="wp9 gl11">${back?glb('Back to movement','Account:'+ui11.back,'','link'):''}
- <h2>${esc(r.j)}</h2><p>${fmt(d.p,true)} · ${rows.length} imported lines · ${esc(db.gl10.imports.find(m=>m.id===d.now.find(g=>g.e===r.e).id)?.name)}</p>
+ <h2>${esc(r.j)}</h2><p>${fmt(d.p,true)} · ${rows.length} imported lines · ${esc(db.gl10.imports.find(m=>m.id===d.now.find(g=>g.e===r.e).id&&m.groups.some(g=>g.e===r.e&&g.p===d.p))?.name)}</p>
  <div class="tie9"><div><small>Debits</small>${gbp(s.dr)}</div><div><small>Credits</small>${gbp(s.cr)}</div><div><small>Difference</small><strong class="${s.net?'late':''}">${gbp(s.net)}</strong></div></div>
  ${flags.map(k=>`<div class="warn"><strong>${esc(checks11[k])}</strong><p>${esc(reasons11[k])}</p></div>`).join('')}
  ${typeof review12==='function'?review12(r,idx):''}
