@@ -93,7 +93,7 @@ function handle27(kind,id,a,x){
   return form27(kind,id,a==='Demo'?schemas27[kind].sample(db.period):r)
  }
  if(a==='Open')return open27(r,id);
- if(a==='Switch'){db.actor=r.reviewer;persist();render();return open27(r,id)}
+ if(a==='Switch'){actAs(r.reviewer);persist();render();return open27(r,id)}
  if(a==='Preview'){
   const item=read27(kind,r);preview27={w:db,item,old:r};return open27(item,id,true)
  }

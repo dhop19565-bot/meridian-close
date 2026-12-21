@@ -19,7 +19,8 @@ const paths={
  refresh:'M4 11a8 8 0 0 1 14-5l2 3M20 4v5h-5M20 13A8 8 0 0 1 6 18l-2-3M4 20v-5h5'
 };
 function ic(k,cl=''){return '<svg aria-hidden="true" class="'+cl+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
-const b=(label,action,icon='',cl='')=>'<button type="button" class="'+cl+'" data-do="'+action+'">'+(icon?ic(icon):'')+esc(label)+'</button>';
+// Signed-in people cannot act for someone else, so "Switch to …" shows who the step is with instead of a button.
+const b=(label,action,icon='',cl='')=>me4()!==null&&label.startsWith('Switch to ')?'<small>With '+esc(label.slice(10).replace(/^(preparer|reviewer)$/,'the $1'))+'</small>':'<button type="button" class="'+cl+'" data-do="'+action+'">'+(icon?ic(icon):'')+esc(label)+'</button>';
 const opt=(v,l,sel)=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(l)+'</option>';
 const options=(a,sel)=>a.map((l,i)=>opt(i,l,sel)).join('');
 const short=i=>{const parts=team[i].split(' ');return parts[0]+(parts.length>1?' '+parts.at(-1)[0]+'.':'')};
@@ -77,7 +78,7 @@ function render(){
  <details class="menu7" ${[2,3,4,8].includes(page)?'open':''}><summary>Team &amp; shortcuts</summary>${[3,4,2].map(i=>nav(pages[i],'nav:'+i,i===3?'people':i===4?'calendar':'history',page===i)).join('')}${studio().pages.map(p=>nav(p.name,'scPage:'+p.id,'grid',page===8&&custom===p.id)).join('')}${ab8('Create app','New','plus')}</details>
  <div class="foot">${b('Import trial balance','import','upload')}${b('Roll forward','roll','refresh')}${b('Workspace settings','settings','grid')}${b('How it works','help','info')}<div>${ic('lock')} ${service4?'Local worker':'Browser storage'}</div>${service4?.access?b('Sign out '+service4.access.login,'signOut','lock'):''}</div></aside>
  <main><header><div class="flex"><button class="plain" data-do="menu" id="menu" aria-label="Open menu">${ic('menu')}</button><select id="company7" aria-label="Filter by entity">${opt(-1,'All entities',entity)+options(entities,entity)}</select><span class="slash">/</span>${ic('calendar')}<select id="period" aria-label="Close period">${Object.keys(db.months).sort().reverse().map(p=>opt(p,fmt(p,true),db.period)).join('')}${opt('+','Roll forward…')}</select></div>
- <div class="flex"><button class="find7" data-do="h7Search" aria-label="Search Meridian">${ic('search')}<span>Search</span></button><small class="crumb">Demo profile</small><div class="person">${avatar(db.actor)}<select id="actor" aria-label="Demo profile">${options(team,db.actor)}</select></div></div></header>
+ <div class="flex"><button class="find7" data-do="h7Search" aria-label="Search Meridian">${ic('search')}<span>Search</span></button>${me4()===null?'<small class="crumb">Demo profile</small>':''}<div class="person">${avatar(db.actor)}${me4()===null?`<select id="actor" aria-label="Demo profile">${options(team,db.actor)}</select>`:`<span>${esc(team[db.actor])}</span>`}</div></div></header>
  <div class="content">${service4?.access?.role==='viewer'?'<div class="warn">Viewer · Local changes are temporary. Server saves are disabled.</div>':''}${expired4?'<div class="warn">Your session ended. '+(queued4?'Your last changes are not saved yet. ':'')+'<a href="/" target="_blank" rel="noopener">Sign in again in a new tab</a>, then come back here to carry on.</div>':''}${temporary?'<div class="warn">Unsaved changes. Export a snapshot before you reload.</div>':''}
  <div class="heading"><div><h1>${page===8?esc(selectedPage()?.name):page===7&&view4===4?'Journal reviews':pages[page]}</h1><p>${page===6?esc(entities[ppEntity()]):entity<0?'All entities':esc(entities[entity])} · ${fmt(db.period,true)} · ${esc(db.label)}</p></div>
  <div class="tools">${header7()}</div></div>
@@ -222,7 +223,7 @@ function action(cmd){
  if(a==='group'){collapsed.has(i)?collapsed.delete(i):collapsed.add(i);return rows()}
  if(a==='close')return panel.close();
  if(a==='open')return task(i);
- if(a==='switch'){db.actor=i;persist();render();return task(selected)}
+ if(a==='switch'){actAs(i);persist();render();return task(selected)}
  if(a==='add'||a==='edit')return edit(a==='add'?0:selected);
  if(a==='configure'){
   const bd=Number(val('bd'));
@@ -334,7 +335,7 @@ document.addEventListener('change',e=>{
  if(id==='planMode'){planMode=+v;day='';return render()}
  if(id==='space')return goSpace(+v);
  if(id==='period'){if(v!=='+')reset11(v);lastReceipt='';if(v==='+'){e.target.value=db.period;return action('roll')}db.period=v;clearFilters()}
- else if(id==='actor')db.actor=+v;
+ else if(id==='actor')actAs(+v);
  else if(id==='assigned')assigned=+v;
  else if(id==='status')filter=+v;
  else return;

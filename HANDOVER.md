@@ -24,7 +24,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/sign-in-page`.
+1. Review and merge `feature/sign-in-page` (PR 18), then `feature/signed-in-profile` (stacked on it). Then deepen the journal workflow.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -42,6 +42,12 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: The app acts as the signed-in person (Claude Code, branch feature/signed-in-profile, stacked on feature/sign-in-page)
+
+- dist/bridge.js `me4()` is the signed-in person's place in the team, or null in demo use. `actAs(i)` is the only way to change `db.actor`; use it for any new "Switch to" action.
+- `b()` turns labels starting with "Switch to " into "With <name>" for signed-in people.
+- test-signed-in-profile.cjs covers it. Also run in Chromium against the worker.
 
 ### 2026-12-21: Sign-in page and sessions (Claude Code, branch feature/sign-in-page)
 
