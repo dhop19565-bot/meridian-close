@@ -12,6 +12,8 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Decisions
 
+- 2026-12-21: Server-side controls (sign-in, roles, approvals, audit) come before further D365 connector work. PR #5 stays parked.
+
 - 2026-12-21: Code lives in git (private repo). Generated HTML and `build/` are gitignored. CI runs build.py on Node 24.
 - 2026-12-21: AGENTS.md is the single source of tool-neutral instructions. CLAUDE.md just points to it.
 - 2026-12-21: Do not build Meridian's own accounting engine. The V36 "balanced journal sandbox" proposed in the V35 handover is on hold. The ERP is the book of record and Meridian integrates with it.
@@ -20,10 +22,13 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
-1. Review and merge `feature/d365-close-checks`.
-2. Click through the D365 flow in a real browser with the fixtures (import GL → Check D365 TB → Intercompany → Cash matching → Controller monitor). Only simulated-DOM tests have run so far.
-3. Move controls onto the worker: authentication, server-side approvals, append-only audit log.
-4. Live read-only D365 OData adapter implementing the same interface (needs a sandbox tenant).
+Priority (Darcy, 2026-12-21): server-side controls before more D365 connector work.
+
+1. Review and merge `feature/worker-audit-auth` (hashed passwords, lockout, append-only audit log).
+2. Server-enforced approvals. Bind each access-file login to a team member (`person`). On POST /state, diff the old and new workspace, and reject a save in which any of these is true: a task's review or approval state changes and the approver is the preparer; the actor recorded in the change is not the signed-in person; or a role lacks the right (add `preparer` / `approver` roles). Audit each approval and rejection. Approval fields live in dist/model.js (task review state), journal17, register27 and posting25. Map them first.
+3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
+4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
+5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`, stacked on #4) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
 
 ## Open questions
 
@@ -33,6 +38,14 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Worker sign-in hardening and append-only audit log (Claude Code, branch feature/worker-audit-auth)
+
+- Access file accepts `passwordHash` (scrypt, `node worker.cjs --hash-password` reads stdin). Plain-text passwords still load with a startup warning. Logins may not contain colons or spaces.
+- Lockout: 10 failed sign-ins per login in 15 minutes gives HTTP 429. Verified credentials are cached by header hash to avoid running scrypt on every request.
+- `audit` table in close.sqlite: append-only (UPDATE/DELETE triggers), SHA-256 hash chain, `--audit` and `--audit-verify` CLI. It logs failed sign-ins, refused writes, conflicts, saves (with state SHA-256) and D365 ledger reads.
+- test-controls.cjs. The existing test-v20 (plain-text passwords, store without audit) still passes unchanged.
+- Approvals are still browser-side. See next step 2.
 
 ### 2026-12-21: D365 intercompany, bank and capitalisation checks (Claude Code, branch feature/d365-close-checks)
 

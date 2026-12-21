@@ -1,0 +1,28 @@
+# Worker controls
+
+The local worker (`node worker.cjs`) is where access is enforced. The browser cannot be trusted: anyone can edit its storage or scripts.
+
+## Sign-in
+
+Set `MERIDIAN_ACCESS_FILE` to a private JSON array, kept outside the project:
+
+```json
+[{"login":"ella","role":"editor","workspace":"<workspace id>","passwordHash":"scrypt$16384$..."}]
+```
+
+- Create each hash with `node worker.cjs --hash-password`, then type the password (16+ characters) and press Ctrl-D. Reading it from stdin keeps it out of shell history.
+- Plain-text `password` entries still load, but the worker warns at startup. Replace them.
+- Logins may not contain colons or spaces. Roles are `editor` or `viewer`. Each login sees one workspace.
+- After 10 failed sign-ins for a login within 15 minutes, that login gets HTTP 429 until the window passes, even with the right password.
+- This is still HTTP Basic on loopback only. Never expose the port to a network.
+
+## Audit log
+
+Every worker database has an `audit` table:
+
+- **Append-only.** SQLite triggers refuse UPDATE and DELETE.
+- **Hash-chained.** Each entry's SHA-256 covers the previous entry's hash, so an edit made by bypassing the triggers is detected.
+- Recorded events: `sign-in failed` (with the attempted login, never the password), `write refused` (viewer), `save refused` (outside workspace), `save conflict`, `state saved` (login, workspace, new version, size and SHA-256 of the saved state) and `ledger read` (D365 period pulled).
+- `node worker.cjs --audit [n]` shows the latest entries. `node worker.cjs --audit-verify` checks the chain and exits non-zero if it is broken.
+
+[Certain] What this does not do yet: approvals are still decided in the browser and saved as part of the workspace state. The worker records who saved, but it does not yet check that an approver is not the preparer. See HANDOVER.md for the next step.

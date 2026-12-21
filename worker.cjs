@@ -114,7 +114,41 @@ function database(dir){
    if(!target.save(row.data,1)||target.read().data!==row.data)throw Error('Recovery verification failed.')
   }finally{target.close()}
  };
- return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,close:()=>sql.close()}
+ // Append-only, hash-chained audit log. UPDATE and DELETE are refused by triggers; each row's
+ // hash covers the previous row's hash, so edits made outside SQLite triggers are detectable.
+ sql.exec(`CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,at TEXT NOT NULL,login TEXT,workspace TEXT,action TEXT NOT NULL,detail TEXT NOT NULL,prev TEXT NOT NULL,hash TEXT NOT NULL);
+ CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT,'audit log is append-only'); END;
+ CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT,'audit log is append-only'); END;`);
+ const last=sql.prepare('SELECT hash FROM audit ORDER BY id DESC LIMIT 1'),add=sql.prepare('INSERT INTO audit(at,login,workspace,action,detail,prev,hash) VALUES(?,?,?,?,?,?,?)');
+ const audit=(action,{login=null,workspace=null,...detail}={})=>{
+  const at=new Date().toISOString(),prev=last.get()?.hash||'genesis',body=JSON.stringify(detail);
+  add.run(at,login,workspace,action,body,prev,auditHash([prev,at,login,workspace,action,body]))
+ };
+ const auditRows=(limit=100)=>sql.prepare('SELECT id,at,login,workspace,action,detail FROM audit ORDER BY id DESC LIMIT ?').all(limit);
+ const auditVerify=()=>{
+  let prev='genesis',count=0;
+  for(const r of sql.prepare('SELECT * FROM audit ORDER BY id').iterate()){
+   if(r.prev!==prev||r.hash!==auditHash([r.prev,r.at,r.login,r.workspace,r.action,r.detail]))return {ok:false,count,brokenAt:r.id};
+   prev=r.hash;count++
+  }
+  return {ok:true,count}
+ };
+ return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,audit,auditRows,auditVerify,close:()=>sql.close()}
+}
+const auditHash=parts=>require('node:crypto').createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+const sha256=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+// Password hashes for the access file: scrypt$<N>$<salt b64>$<hash b64>. Create one with --hash-password.
+function hashPassword(password){
+ if(typeof password!=='string'||password.length<16)throw Error('Use a password of at least 16 characters.');
+ const {scryptSync,randomBytes}=require('node:crypto'),salt=randomBytes(16);
+ return 'scrypt$16384$'+salt.toString('base64')+'$'+scryptSync(password,salt,32,{N:16384}).toString('base64')
+}
+function checkPassword(password,stored){
+ const m=/^scrypt\$(\d+)\$([A-Za-z0-9+/=]+)\$([A-Za-z0-9+/=]+)$/.exec(stored||'');
+ if(!m)return false;
+ const {scryptSync,timingSafeEqual}=require('node:crypto'),want=Buffer.from(m[3],'base64');
+ const got=scryptSync(String(password),Buffer.from(m[2],'base64'),want.length,{N:+m[1],maxmem:64*1024*1024});
+ return got.length===want.length&&timingSafeEqual(got,want)
 }
 function fileLines(dir){
  const rows=[];
@@ -212,8 +246,24 @@ Supported patterns:
 function createHandler(store,html,host,info,env=process.env,transport=fetch,config={}){
  const session=randomUUID(),restricted=env.MERIDIAN_ACCESS_FILE;
  const accounts=restricted?JSON.parse(fs.readFileSync(restricted,'utf8')):null;
- if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||!['editor','viewer'].includes(u.role)||typeof u.password!=='string'||u.password.length<16)||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
+ if(restricted&&(!Array.isArray(accounts)||!accounts.length||accounts.some(u=>!u.workspace||!u.login||/[:\s]/.test(u.login)||!['editor','viewer'].includes(u.role)||(u.passwordHash?!/^scrypt\$/.test(u.passwordHash):typeof u.password!=='string'||u.password.length<16))||new Set(accounts.map(u=>u.login)).size!==accounts.length))throw Error('Check local access file.');
  const sessions=new Map((accounts||[]).map(a=>[a.login,randomUUID()]));
+ if(accounts?.some(a=>!a.passwordHash))console.warn('Access file contains plain-text passwords. Replace each "password" with "passwordHash" from node worker.cjs --hash-password.');
+ const log=(action,detail)=>{try{store.audit?.(action,detail)}catch(e){console.error('Audit write failed: '+e.message)}};
+ // Failed sign-ins per login: 10 within 15 minutes locks that login for the rest of the window.
+ const failures=new Map(),WINDOW=15*60000,LIMIT=10;
+ const locked=login=>{const f=(failures.get(login)||[]).filter(t=>Date.now()-t<WINDOW);failures.set(login,f);return f.length>=LIMIT};
+ const verified=new Map();
+ function signIn(header){
+  const raw=/^Basic ([A-Za-z0-9+/=]+)$/.exec(header||'')?.[1];
+  if(!raw)return {status:401};
+  const text=Buffer.from(raw,'base64').toString('utf8'),at=text.indexOf(':'),login=text.slice(0,at),password=text.slice(at+1);
+  const who=at>0&&accounts.find(a=>a.login===login);
+  if(who&&locked(login))return {status:429,login};
+  const ok=who&&(who.passwordHash?verified.get(login)===sha256(header)||checkPassword(password,who.passwordHash)&&(verified.set(login,sha256(header)),true):equal(password,who.password));
+  if(!ok){if(who)failures.get(login).push(Date.now());log('sign-in failed',{login:who?login:null,attempted:login.slice(0,64)});return {status:401,login}}
+  return {status:200,who}
+ }
  const equal=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&require('node:crypto').timingSafeEqual(x,y)};
  return async function handle(req,res){
   const send=(status,val='',type='application/json')=>{
@@ -224,10 +274,12 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
    if(req.headers.host!==host||req.headers.origin&&req.headers.origin!=='http://'+host)return send(403);
    let access=null;
    if(accounts){
-    const who=accounts.find(a=>equal(req.headers.authorization||'','Basic '+Buffer.from(a.login+':'+a.password).toString('base64')));
-    if(!who){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Meridian local"','Cache-Control':'no-store'});res.end('Sign in');return}
+    const s=signIn(req.headers.authorization);
+    if(s.status===429)return send(429,{reason:'Too many failed sign-ins. Try again in 15 minutes.'});
+    if(s.status!==200){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Meridian local"','Cache-Control':'no-store'});res.end('Sign in');return}
+    const who=s.who;
     access={login:who.login,workspace:who.workspace,role:who.role};
-    if(access.role==='viewer'&&req.method!=='GET')return send(403)
+    if(access.role==='viewer'&&req.method!=='GET'){log('write refused',{login:who.login,workspace:who.workspace,path:req.url.slice(0,40),reason:'viewer'});return send(403)}
    }
    const scoped=()=>{
     const snap=store.read();if(!access)return snap;
@@ -248,6 +300,7 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     for await(const chunk of req){size+=chunk.length;if(size>1024)return send(413);chunks.push(chunk)}
     const {workspace,period}=JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if(workspace!==config.workspace||!core.decodeBook(scoped().data).spaces.some(w=>w.studio?.id===workspace&&w.months[period]))return send(403);
+    log('ledger read',{login:access?.login,workspace,period:String(period).slice(0,7)});
     return send(200,await d365(config.generalLedger,env,transport,period))
    }
    if(req.url==='/priorities'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
@@ -289,13 +342,14 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     if(!state?.spaces?.[state.active]?.months)return send(400);
     let updated=data;
     if(access){
-     if(state.spaces.length!==1||state.active!==0||state.spaces[0].studio?.id!==access.workspace)return send(403);
+     if(state.spaces.length!==1||state.active!==0||state.spaces[0].studio?.id!==access.workspace){log('save refused',{login:access.login,workspace:access.workspace,reason:'outside workspace'});return send(403)}
      const full=core.decodeBook(store.read().data);
      const idx=full.spaces.findIndex(w=>w.studio?.id===access.workspace);
      if(idx<0)return send(403);
      full.spaces[idx]=state.spaces[0];updated=core.encodeBook(full)
     }
-    if(!store.save(updated,version))return send(409);
+    if(!store.save(updated,version)){log('save conflict',{login:access?.login,workspace:access?.workspace,version});return send(409)}
+    log('state saved',{login:access?.login,workspace:access?.workspace??state.spaces[state.active]?.studio?.id??null,version:version+1,bytes:Buffer.byteLength(updated),sha256:sha256(updated)});
     return send(200,{version:version+1})
    }
    return send(404)
@@ -322,9 +376,15 @@ function saveReport(store,dir,info){
 if(require.main===module){
  process.umask(0o077);
  const dir=path.resolve(process.env.MERIDIAN_HOME||path.join(root,'local-data'));
+ if(process.argv[2]==='--hash-password'){
+  // Reads one line from stdin so the password never appears in shell history or the process list.
+  let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',d=>input+=d).on('end',()=>{try{console.log(hashPassword(input.replace(/\r?\n$/,'')))}catch(e){console.error(e.message);process.exitCode=1}});return
+ }
  if(process.argv[2]==='--mcp'){mcp35(dir,process.env.MERIDIAN_MCP_WORKSPACE);return}
  const store=database(dir);
  if(process.argv[2]==='--history'){console.table(store.history());store.close();return}
+ if(process.argv[2]==='--audit'){console.table(store.auditRows(Number(process.argv[3])||50));store.close();return}
+ if(process.argv[2]==='--audit-verify'){const r=store.auditVerify();console.log(r.ok?'Audit log intact · '+r.count+' entries':'Audit log BROKEN at entry '+r.brokenAt);store.close();process.exitCode=r.ok?0:1;return}
  if(process.argv[2]==='--recover'){
   try{store.recover(Number(process.argv[3]),path.resolve(process.argv[4]));console.log('Verified new local database. Check file attachments separately.')}finally{store.close()}
   return
@@ -346,7 +406,7 @@ if(require.main===module){
   http.createServer(createHandler(store,html,host,info,process.env,fetch,cfg)).on('error',e=>{console.error('Unable to open local service ('+e.code+'). Run node worker.cjs --watch for folder-only mode.');store.close();process.exitCode=1}).listen(port,'127.0.0.1',()=>{console.log('Meridian Close · http://'+host);tick()})
  }else tick()
 }
-module.exports={priorities30,interpret5,saveReport,core,database,cycle,extractAI,d365,createHandler};
+module.exports={priorities30,interpret5,saveReport,core,database,cycle,extractAI,d365,createHandler,hashPassword,checkPassword};
 
 
 async function priorities30(checks,env,transport){
