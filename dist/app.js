@@ -266,7 +266,7 @@ function action(cmd){
  if(a==='import')return importBox();
  if(a==='apply'&&staged){
   note(m,null,who,'Imported '+staged.name+' · '+staged.data.length+' balances');
-  for(const [row,g] of staged.data)saveEvidence(m,row,who,g,row.source,row.proof,true);
+  for(const [row,g] of staged.data){saveEvidence(m,row,who,g,row.source,row.proof,true);delete row.glSync12}
   staged=null;page=1;entity=-1;clearFilters();return finish('Balances refreshed')
  }
  if(a==='roll'){

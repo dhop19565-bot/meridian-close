@@ -1,7 +1,8 @@
 
 'use strict';
 function tie12(d){
- const month=db.months[d.p],preceding=db.months[d.prev],accounts=new Map();
+ // Openings always roll from the month before, even when flux compares with last year (d.prev follows that setting).
+ const month=db.months[d.p],preceding=db.months[previous10(d.p)],accounts=new Map();
  for(const a of d.accounts)if(a.lines.length)accounts.set(acct11(a),a);
  for(const t of month?.tasks||[]){
   if(!t.code||!d.now.some(g=>g.e===t.entity))continue;
@@ -17,7 +18,8 @@ function tie12(d){
   const conflict=file!=null&&prior?.gl!=null&&file!==prior.gl;
   const closing=opening==null||a.net==null?null:opening+a.net,ledger=task?.gl??null;
   const gap=ledger==null||closing==null?null:ledger-closing;
-  const status=conflict?'Opening differs':!a.lines.length?'No GL lines':opening==null?'Need opening':ledger==null?'Need closing TB':gap?'Difference':'Agreed';
+  // A balance filled from this GL cannot also prove it, so it is not counted as agreed to a trial balance.
+  const status=conflict?'Opening differs':!a.lines.length?'No GL lines':opening==null?'Need opening':ledger==null?'Need closing TB':gap?'Difference':task.glSync12?'From GL':'Agreed';
   return {...a,task,opening,origin,conflict,closing,ledger,gap,status}
  }).sort((a,b)=>Number(b.conflict)-Number(a.conflict)||Math.abs(b.gap||0)-Math.abs(a.gap||0))
 }
@@ -25,11 +27,40 @@ function tieLink12(a){
  const t=tie12(data11).find(r=>r.a===a.a&&r.e===a.e);
  return t?`<div class="intro9"><strong>${esc(t.status)}</strong><p>Opening ${gbp(t.opening)} · Expected close ${gbp(t.closing)} · TB ${gbp(t.ledger)}</p>${glb('Check trial balance','Tab:4','','link')}</div>`:''
 }
+// Reconciliation ledger balances from the imported GL: opening (export or prior close) plus this month's movement.
+// Only exact account matches with no opening conflict. Signed work reopens through saveEvidence, as with a TB import.
+function sync12(d=data11){
+ if(db.period!==d.p)return [];
+ return tie12(d).filter(r=>r.task&&r.closing!=null&&!r.conflict&&r.lines.length&&r.task.gl!==r.closing)
+}
+let pending12=null;
+const key12=list=>JSON.stringify(list.map(r=>[r.task.id,r.ledger,r.closing,r.task.phase]));
+function syncPreview12(){
+ const list=sync12(),signed=list.filter(r=>r.task.phase>=2).length;
+ if(!list.length)throw Error('Every matched reconciliation already carries the GL closing balance.');
+ pending12={w:db,p:data11.p,key:key12(list)};
+ show('Update ledger balances from GL',`<h2>${fmt(data11.p,true)}</h2><p>Sets each reconciliation's ledger balance to opening plus imported movement. Support amounts and evidence stay as they are. These balances come from the GL, so they do not prove it against a trial balance. ${signed?`<strong>${signed} signed or submitted reconciliations will reopen.</strong>`:''}</p>
+ ${list.map(r=>`<div class="log"><strong>${esc(entities[r.e])} · ${esc(r.a)}</strong> ${esc(r.task.name)}<br>${gbp(r.ledger)} → ${gbp(r.closing)}<small>Opening from ${esc(r.origin)}${r.task.phase>=2?' · reopens sign-off':''}</small></div>`).join('')}
+ ${glb('Apply '+list.length+' balances','SyncApply','check','primary')}`)
+}
+function syncApply12(){
+ const d=data11,list=sync12(d),m=db.months[d.p];
+ if(!list.length)throw Error('Nothing to update. Refresh the comparison.');
+ if(pending12?.w!==db||pending12.p!==d.p||pending12.key!==key12(list))throw Error('Balances changed since the preview. Open the preview again.');
+ pending12=null;
+ const ids=Object.fromEntries(d.now.map(g=>[g.e,g.id]));
+ for(const r of list){
+  saveEvidence(m,r.task,db.actor,r.closing,r.task.source,r.task.proof,true);
+  r.task.glSync12={at:new Date().toISOString(),by:db.actor,extract:ids[r.e]??null,opening:r.origin}
+ }
+ note(m,null,db.actor,'Ledger balances updated from GL · '+list.length+' reconciliations');
+ finish(list.length+' ledger balances updated from GL')
+}
 function checksTable12(){
- const d=data11,all=tie12(d),count=all.filter(r=>r.status==='Agreed').length;
+ const d=data11,all=tie12(d),count=all.filter(r=>r.status==='Agreed').length,pending=sync12(d).length,filled=all.filter(r=>r.status==='From GL').length;
  const subset=all.slice(ui11.offset,ui11.offset+50);
- return `<div class="pair toolbar tools11"><div><strong>${count} of ${all.length} accounts agreed</strong><small>Difference = closing trial balance less opening and movement</small></div>
- <div class="tools">${glb('Export CSV','TieExport','download')}${db.period===d.p?b('Import trial balance','import','upload'):''}</div></div>
+ return `<div class="pair toolbar tools11"><div><strong>${count} of ${all.length} accounts agreed to a trial balance${filled?' · '+filled+' filled from GL':''}</strong><small>Difference = closing trial balance less opening and movement</small></div>
+ <div class="tools">${pending?glb('Update '+pending+' ledger balances','SyncPreview','refresh','primary'):''}${glb('Export CSV','TieExport','download')}${db.period===d.p?b('Import trial balance','import','upload'):''}</div></div>
  <div class="intro9">Opening balances come from the export or the previous close’s ledger. Only exact account codes match. Missing activity is left blank. The closing TB comes from reconciliation tasks. ${db.period!==d.p?'Switch the close period above to manage this month.':''}</div>
  ${table11(['Account / company','#Opening','#Movement','#Expected close','#Closing TB','#Difference','Check'],subset.map(r=>{
  const idx=d.accounts.findIndex(a=>a.a===r.a&&a.e===r.e);
@@ -118,6 +149,8 @@ function handle12(a,x){
   if(idx<0)throw Error('Voucher no longer in this extract.');
   return journal11(idx)
  }
+ case 'glSyncPreview':return syncPreview12();
+ case 'glSyncApply':return syncApply12();
  case 'glTiePage':ui11.offset+=50*Number(x);$('#glBody').innerHTML=body12();return;
  case 'glTieExport':return csv10('GL-check-'+data11.p,[['Company','Account','Opening source','Opening','Activity','Expected close','Trial balance','Difference','Check'],...tie12(data11).map(a=>[entities[a.e],a.a,a.origin,...[a.opening,a.net,a.closing,a.ledger,a.gap].map(amount),a.status])]);
  default:return handle13(a,x);
