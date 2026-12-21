@@ -22,14 +22,14 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 | 4 | Match transactions between any two sources | Cash | Yes | Built |
 | 5 | Information requests with due dates and files | No | Yes | Built |
 | 6 | A second reviewer | Yes | Yes | Built |
-| 7 | Notifications by Slack or Teams | Yes | Yes | Built, one channel, not tried on a live one. No email. |
+| 7 | Notifications by Slack or Teams | Yes | Yes | Built, one channel, not tried on a live one. |
 | 8 | Controls library and testing | Partly | Yes | Built |
 | 9 | Materiality thresholds on reconciliations | Yes | Yes | Built |
 | 10 | Revalue foreign currency balances | Yes | Yes | Built |
 | 11 | Company books in another currency, and group translation | Yes | Yes | Partly. A group trial balance translates foreign companies. Reconciliations and other screens still show every amount in pounds. |
 | 12 | Second reviewer on journals and adjustments | Yes | Yes | Built |
 | 13 | Matching sets that update a reconciliation | Yes | Yes | Built |
-| 14 | Email notifications, and direct messages | Yes | Yes | To do |
+| 14 | Email notifications, and direct messages | Yes | Yes | Built for email and Slack, not tried on live accounts. No Teams direct messages. |
 
 ## Already covered
 
