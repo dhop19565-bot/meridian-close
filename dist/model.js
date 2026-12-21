@@ -33,9 +33,14 @@ const findTask=(m,id)=>m.tasks.find(t=>t.id===id);
 const waiting=(m,t)=>t.deps.map(id=>findTask(m,id)).filter(d=>d.phase!==3);
 function taskStatus(m,t){return waiting(m,t).length?4:unexplained(t)?5:t.phase}
 function note(m,t,by,msg,at=new Date().toISOString()){m.history.unshift({id:t?.id||0,who:by,msg,at})}
+// Optional second reviewer: the first review is recorded in t.first44 while the task stays in review, then the second reviewer approves.
+const second=t=>Number.isInteger(t.reviewer2)?t.reviewer2:null;
+const reviewerNow=t=>second(t)!==null&&t.first44?t.reviewer2:t.reviewer;
+const reviewerNames=(t,people=team)=>people[t.reviewer]+(second(t)===null?'':', then '+people[t.reviewer2]);
+const rolesClash=(owner,reviewer,reviewer2)=>owner===reviewer||reviewer2!=null&&[owner,reviewer].includes(reviewer2);
 function invalidate(m,t,reason,force=false){
  if(force||t.phase>=2){
-  t.phase=1;
+  t.phase=1;t.first44=null;
   note(m,t,'Meridian','Reopened · '+reason)
  }
  for(let child of m.tasks.filter(c=>c.deps.includes(t.id)&&c.phase>=2))invalidate(m,child,'Dependency changed · '+t.name)
@@ -43,7 +48,7 @@ function invalidate(m,t,reason,force=false){
 function automate(m){
  for(const t of m.tasks){
   if(!t.items26?.some(r=>!r.closed)&&!t.pending9&&!ppPending(t)&&t.auto&&t.code&&t.phase<2&&!t.hold&&gap(t)===0&&t.proof.trim()&&waiting(m,t).length===0){
-   t.phase=2;note(m,t,'Meridian','Submitted automatically · balances agree at '+gbp(t.gl))
+   t.phase=2;t.first44=null;note(m,t,'Meridian','Submitted automatically · balances agree at '+gbp(t.gl))
   }
  }
 }
@@ -66,7 +71,7 @@ function saveEvidence(m,t,who,gl,source,proof,imported=false){
 // Review notes on a task. Raised by anyone on the team, answered in a thread, cleared by the raiser or the task's reviewer.
 // Nothing is edited or deleted, and an open note stops approval.
 const openPoints=t=>(t.points38||[]).filter(p=>!p.closed);
-const mayClose=(t,p,who)=>who===p.by||who===t.reviewer;
+const mayClose=(t,p,who)=>who===p.by||who===t.reviewer||who===second(t);
 function pointText(v){const text=String(v??'').trim();if(!text||text.length>1800)throw Error('Write the note first, in up to 1,800 characters.');return text}
 function openPoint(t,uid){
  if(t.phase===3)throw Error('This task is approved. Reopen it first.');
@@ -125,7 +130,7 @@ function act(m,t,who,action,reason=''){
  if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');
  if(ppPending(t)&&['approve','submit'].includes(action))throw Error('Review all scanned invoices before sign-off.');
  const review=['approve','return'].includes(action);
- if(who!==(review?t.reviewer:t.owner)||t.owner===t.reviewer)throw Error('Switch to the assigned role to continue.');
+ if(who!==(review?reviewerNow(t):t.owner)||rolesClash(t.owner,t.reviewer,second(t)))throw Error('Switch to the assigned role to continue.');
  if(action==='reopen'&&t.phase>=2){
   if(!reason.trim())throw Error('Give a reason for reopening.');
   invalidate(m,t,reason);t.hold=true;note(m,t,who,'Reopened · '+reason);return
@@ -134,35 +139,37 @@ function act(m,t,who,action,reason=''){
  if(review&&t.phase===2){
   if(action==='return'){
    if(!reason.trim())throw Error('Tell the preparer what to change.');
-   t.phase=1;t.hold=true;note(m,t,who,'Changes requested · '+reason)
+   t.phase=1;t.first44=null;t.hold=true;note(m,t,who,'Changes requested · '+reason)
   }else{
    if(openPoints(t).length)throw Error('Clear the open review notes before approving.');
    if(!t.proof.trim()||t.code&&unexplained(t)!==0)throw Error('Check the supporting evidence.');
+   if(second(t)!==null&&!t.first44){t.first44={by:who,at:new Date().toISOString()};note(m,t,who,'First review done · now with '+team[t.reviewer2]+itemNote(t));return}
    t.phase=3;t.escalation=null;note(m,t,who,'Approved'+itemNote(t));automate(m)
   }
  }else if(action==='start'&&t.phase===0){t.phase=1;note(m,t,who,'Started')}
  else if(action==='submit'&&t.phase<2){
   if(!t.proof.trim())throw Error('Add a workpaper reference or preparation note.');
   if(t.code&&unexplained(t)!==0)throw Error('Balances must agree, or open items must explain the whole difference.');
-  t.phase=2;t.hold=false;note(m,t,who,'Submitted for review'+itemNote(t))
+  t.phase=2;t.first44=null;t.hold=false;note(m,t,who,'Submitted for review'+itemNote(t))
  }else throw Error('This action is unavailable.')
 }
 function configure(m,who,fields,id=0){
  const t=id?findTask(m,id):null;
  if(t&&(t.pp||t.fed31||t.feed35||t.items26?.length||t.files?.length||t.link9||t.versions9?.length)&&(t.entity!==fields.entity||t.code!==fields.code))throw Error('Linked files must remain with the original company and account.');
  if(t&&t.phase>=2)throw Error('Reopen this task before editing.');
- if(!fields.name.trim()||fields.owner===fields.reviewer)throw Error('Enter a task name and choose a separate reviewer.');
+ const extra=fields.reviewer2===undefined?t?.reviewer2??null:fields.reviewer2;
+ if(!fields.name.trim()||rolesClash(fields.owner,fields.reviewer,extra))throw Error(extra===null?'Enter a task name and choose a separate reviewer.':'Enter a task name. The preparer and both reviewers must be different people.');
  const seen=new Set();const reaches=d=>{if(d===id)return true;if(seen.has(d))return false;seen.add(d);return findTask(m,d).deps.some(reaches)};
  if(fields.deps.some(reaches))throw Error('A dependency would create a circular workflow.');
  if(fields.code&&m.tasks.some(x=>x.id!==id&&x.code===fields.code&&x.entity===fields.entity))throw Error('That account already has a reconciliation for this company.');
  if(t&&(t.entity!==fields.entity||t.code!==fields.code))Object.assign(t,{source:null,gl:null,proof:'',phase:0,hold:false,mapping:null,escalation:null});
  const row=Object.assign(t||{id:Math.max(0,...m.tasks.map(t=>t.id),...m.history.map(h=>h.id||0))+1,phase:0,gl:null,source:null,proof:'',hold:false},fields);
  if(!t)m.tasks.push(row);
- note(m,row,who,(t?'Updated':'Created')+' · '+row.name+' · '+team[row.owner]+' / '+team[row.reviewer]+' · '+row.due);
+ note(m,row,who,(t?'Updated':'Created')+' · '+row.name+' · '+team[row.owner]+' / '+reviewerNames(row)+' · '+row.due);
  automate(m);return row
 }
 function roll(m,p){
- return {tasks:m.tasks.filter(t=>!t.autoGenerated).map(t=>rolledEvidence({...t,glSync12:undefined,fed31:undefined,points38:undefined,feed35:t.feed35&&{measure:t.feed35.measure},escalation:null,phase:0,hold:false,gl:null,source:null,proof:'',deps:t.deps.filter(k=>!findTask(m,k)?.autoGenerated),due:deadline(p,t.bd)},p)),history:[]}
+ return {tasks:m.tasks.filter(t=>!t.autoGenerated).map(t=>rolledEvidence({...t,glSync12:undefined,fed31:undefined,points38:undefined,first44:undefined,feed35:t.feed35&&{measure:t.feed35.measure},escalation:null,phase:0,hold:false,gl:null,source:null,proof:'',deps:t.deps.filter(k=>!findTask(m,k)?.autoGenerated),due:deadline(p,t.bd)},p)),history:[]}
 }
 function demo(){
  const m={tasks:[],history:[]};

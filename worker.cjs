@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,locked,monthSeal,lockProblems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,rolesClash,locked,monthSeal,lockProblems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -157,14 +157,14 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
  const old=new Map(Object.entries(before?.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>[p+'/'+t.id,t])));
  const same=(a,b,keys)=>keys.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
  for(const [p,m] of Object.entries(after.months||{}))for(const t of m.tasks||[]){
-  const was=old.get(p+'/'+t.id),label=p+' · '+(t.name||'task '+t.id),who={period:p,task:t.id,name:t.name,preparer:people[t.owner]??null,reviewer:people[t.reviewer]??null};
-  if(was?.phase===2&&t.phase===2&&!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-in-review',message:label+': return the task before changing its preparer or reviewer.'});
+  const was=old.get(p+'/'+t.id),label=p+' · '+(t.name||'task '+t.id),who={period:p,task:t.id,name:t.name,preparer:people[t.owner]??null,reviewer:core.reviewerNames(t,people)??null};
+  if(was?.phase===2&&t.phase===2&&!same(was,t,['owner','reviewer','reviewer2']))violations.push({...who,rule:'reassigned-in-review',message:label+': return the task before changing its preparer or reviewer.'});
   // Submission is the preparer's act, or automatic (engine rule: matching set to auto, balances agree, not on hold).
   // The browser can merge quick saves, so an automatic submission may arrive together with its approval.
   const auto=!!(was?.auto??t.auto)&&!was?.hold&&!!t.code&&t.gl!=null&&t.gl===t.source&&!core.openItems(t).length&&!!t.proof?.trim();
   if(t.phase===2&&was?.phase!==2&&!auto&&t.owner!==me)violations.push({...who,rule:me<0?'no-identity':'not-preparer',message:label+': only '+(people[t.owner]||'the assigned preparer')+' can submit this.'});
   // Reviewers do not write the evidence they sign, unless the balance is recalculated from a prepayment schedule or linked app.
-  if(was&&was.phase!==3&&me>=0&&t.reviewer===me&&!same(was,t,['source','proof'])&&!derived(after,was,t,p))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
+  if(was&&was.phase!==3&&me>=0&&[t.reviewer,t.reviewer2].includes(me)&&!same(was,t,['source','proof'])&&!derived(after,was,t,p))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
   // Open items explain a difference, so they are the preparer's, and fixed once submitted. Balances agree or are fully explained.
   const items=x=>JSON.stringify(x?.items26||[]);
   if(items(was)!==items(t)&&(was||t.phase>=2||p in (before?.months||{}))){
@@ -186,16 +186,26 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
   }
   reviewPoints(was,t,me,(rule,text)=>violations.push({...who,rule,message:label+': '+text}));
   if(t.code&&t.phase>=2&&was?.phase!==t.phase&&core.unexplained(t)!==0)violations.push({...who,rule:'unexplained-difference',message:label+': the balances differ and open items do not explain all of it.'});
+  // First of two reviews: signed by the first reviewer on submitted work, and the work then stays as it was signed.
+  if(t.first44){
+   const fixed=!!was&&same(was,t,['gl','source','proof','entity','code'])&&items(was)===items(t)&&files(was)===files(t);
+   if(JSON.stringify(was?.first44??null)===JSON.stringify(t.first44)){if(t.phase>=2&&was.phase!==3&&!fixed)violations.push({...who,rule:'edited-in-review',message:label+': the first review covers different figures. Return the task first.'})}
+   else if(me<0||t.first44.by!==me||t.reviewer!==me)violations.push({...who,rule:me<0?'no-identity':'not-reviewer',message:label+': only '+(people[t.reviewer]||'the first reviewer')+' can record the first review.'});
+   else if(t.phase!==2||was?.phase!==2&&!(was&&auto)||core.second(t)===null||!fixed&&!auto)violations.push({...who,rule:'skipped-review',message:label+': only submitted, unchanged work can be reviewed.'});
+   else if(core.openPoints(t).length)violations.push({...who,rule:'open-notes',message:label+': clear the open review notes first.'});
+   else approvals.push({action:'first review done',...who})
+  }
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
   if(was.phase===3){
-   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof','link9'])||files(was)!==files(t)||active(was)!==active(t)||JSON.stringify(was.pp?.items??null)!==JSON.stringify(t.pp?.items??null))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
+   if(!same(was,t,['owner','reviewer','reviewer2','first44','entity','code','gl','source','proof','link9'])||files(was)!==files(t)||active(was)!==active(t)||JSON.stringify(was.pp?.items??null)!==JSON.stringify(t.pp?.items??null))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
    continue
   }
-  if(t.owner===t.reviewer)violations.push({...who,rule:'self-approval',message:label+': preparer and reviewer are the same person.'});
-  else if(!same(was,t,['owner','reviewer']))violations.push({...who,rule:'reassigned-on-approval',message:label+': preparer or reviewer changed in the same save as the approval.'});
+  if(core.rolesClash(t.owner,t.reviewer,core.second(t)))violations.push({...who,rule:'self-approval',message:label+': preparer and reviewer are the same person.'});
+  else if(!same(was,t,['owner','reviewer','reviewer2']))violations.push({...who,rule:'reassigned-on-approval',message:label+': preparer or reviewer changed in the same save as the approval.'});
   else if(me<0)violations.push({...who,rule:'no-identity',message:label+': your login is not linked to a team member, so it cannot approve.'});
-  else if(t.reviewer!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[t.reviewer]||'the assigned reviewer')+' can approve this.'});
+  else if(core.second(t)!==null&&!was.first44)violations.push({...who,rule:'first-review-missing',message:label+': '+(people[t.reviewer]||'the first reviewer')+' reviews this first.'});
+  else if(core.reviewerNow(was)!==me)violations.push({...who,rule:'not-reviewer',message:label+': only '+(people[core.reviewerNow(was)]||'the assigned reviewer')+' can approve this.'});
   else if(was.phase!==2&&!auto)violations.push({...who,rule:'skipped-review',message:label+': only a submitted task can be approved.'});
   else approvals.push(who)
  }
@@ -802,7 +812,7 @@ function mcp35(dir,spaceId){
    const scoped=tasks.filter(t=>t.entity===e),open=scoped.filter(t=>t.phase!==3);
    if(name==='close_overview')return {company,tasks:scoped.length,outstanding:open.length};
    if(name==='review_queue')return {company,adjustments:(w.adjust16||[]).filter(r=>r.e===e&&r.p===period&&r.status==='submitted').length,schedulesAllPeriods:(w.schedules27||[]).filter(r=>r.e===e&&r.status==='submitted').length};
-   if(name==='open_tasks')return {company,total:open.length,items:open.slice(0,250).map(t=>({title:t.name,due:t.due,owner:w.people[t.phase===2?t.reviewer:t.owner]}))};
+   if(name==='open_tasks')return {company,total:open.length,items:open.slice(0,250).map(t=>({title:t.name,due:t.due,owner:w.people[t.phase===2?core.reviewerNow(t):t.owner]}))};
    const rows=w.gl10?.data[e+'/'+period]?.rows,totals=new Map();
    for(const l of rows||[]){
     const v=(totals.get(l.a)||0)+l.v;

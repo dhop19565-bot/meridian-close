@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: more than one reviewer on a task. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: notifications by Slack, Teams or email from the worker. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Second reviewer (Claude Code, branch feature/second-reviewer)
+
+- A close task can have a second reviewer (`t.reviewer2`). The first review is `t.first44` while the task stays in phase 2, then the second reviewer approves. Use `reviewerNow(t)` for who the task is with, never `t.reviewer`.
+- Returning, reopening or resubmitting clears the first review. The worker enforces the order and refuses changed figures between the two reviews.
+- The checklist import and download have a Second reviewer column.
+- Journals, adjustments and registers still have one reviewer.
+- Tests: test-second-reviewer.cjs.
 
 ### 2026-12-21: Information requests (Claude Code, branch feature/information-requests)
 

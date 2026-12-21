@@ -31,14 +31,14 @@ function shift(d,n){
  }
  return d
 }
-const assignee=t=>t.phase===2?t.reviewer:t.owner;
+const assignee=t=>t.phase===2?reviewerNow(t):t.owner;
 const effort=t=>t.phase===3?0:t.phase===2?t.reviewMins:t.prepMins;
 const duration=n=>(n>=60?Math.floor(n/60)+'h ':'')+(n%60||n===0?(n%60)+'m':'');
 const sum=(list,fn)=>list.reduce((a,v)=>a+fn(v),0);
 function workload(tasks,i){
  const open=tasks.filter(t=>t.phase<3&&assignee(t)===i);
  const prep=open.filter(t=>t.phase<2),reviews=open.filter(t=>t.phase===2);
- const pending=tasks.filter(t=>t.phase<2&&t.reviewer===i);
+ const pending=tasks.filter(t=>t.phase<3&&(t.phase<2&&t.reviewer===i||second(t)===i&&assignee(t)!==i));
  const minutes=sum(open,effort),later=sum(pending,t=>t.reviewMins);
  return {i,open,prep,reviews,pending,minutes,later}
 }
@@ -51,8 +51,8 @@ function alerts(tasks,config,now=today()){
  }).filter(r=>r.reason).sort((a,b)=>a.rank-b.rank||a.t.due.localeCompare(b.t.due)||a.t.id-b.t.id)
 }
 function reassign(m,t,by,to){
- const role=t.phase===2?'reviewer':'owner',other=role==='owner'?t.reviewer:t.owner;
- if(t.phase===3||!team[to]||to===other||to===t[role])throw Error('Choose another person. The reviewer and preparer must differ.');
+ const role=t.phase===2?second(t)!==null&&t.first44?'reviewer2':'reviewer':'owner',others=['owner','reviewer','reviewer2'].filter(k=>k!==role).map(k=>t[k]);
+ if(t.phase===3||!team[to]||others.includes(to)||to===t[role])throw Error('Choose another person. The reviewer and preparer must differ.');
  const previous=t[role];
  t[role]=to;
  note(m,t,by,(role==='owner'?'Preparation':'Review')+' reassigned from '+team[previous]+' to '+team[to]);
