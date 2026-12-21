@@ -14,7 +14,7 @@ function tip7(t){
  if(t.pending9)return 'Open the linked app to complete and approve the supporting records.';
  if(t.map9&&!t.activeFile)return 'Upload this month’s workbook and check the mapped cells.';
  if(ppPending(t))return 'Check the pending invoices before submitting.';
- if(gap(t))return 'Resolve the '+gbp(Math.abs(gap(t)))+' difference.';
+ if(unexplained(t))return 'Resolve or explain the '+gbp(Math.abs(unexplained(t)))+' difference.';
  if(t.phase===2)return 'Check the evidence and approve or return.';
  if(t.code&&(t.source===null||t.gl===null))return 'Add the missing reconciliation balance.';
  return t.phase===0?'Start the task and attach supporting evidence.':'Check the evidence and submit for review.'
@@ -22,9 +22,9 @@ function tip7(t){
 function work7(){
  const open=reviewsOpen7(),covered=new Set(open.filter(x=>x.f.agent.owner===x.t?.owner).map(x=>x.f.uid));
  const work=scoped().filter(openTask7).filter(t=>!ppPending(t)||t.pp.items.some(i=>i.status==='pending'&&!covered.has(i.uid))).map(t=>{
-  const blocked=waiting(month(),t).length>0,review=t.phase===2,variance=!!gap(t);
+  const blocked=waiting(month(),t).length>0,review=t.phase===2,variance=!!unexplained(t);
   const pp=ppPending(t)&&!blocked;
-  return {id:t.id,title:t.name,company:t.entity,owner:role7(t),sub:blocked?tip7(t):pp?'Invoices awaiting confirmation':variance?gbp(Math.abs(gap(t)))+' difference':review?'Ready for approval':t.phase===0?'Not started':'In progress',due:t.due,action:pp?'h7Pending:'+t.entity:'open:'+t.id,label:blocked?'See blocker':pp?'Check invoices':review?'Review':variance?'Reconcile':t.phase===0?'Start':'Continue',rank:blocked?9:review?2:pp?3:variance?4:5,icon:blocked?'lock':review?'check':variance?'rec':'list'}
+  return {id:t.id,title:t.name,company:t.entity,owner:role7(t),sub:blocked?tip7(t):pp?'Invoices awaiting confirmation':variance?gbp(Math.abs(unexplained(t)))+' difference':review?'Ready for approval':t.phase===0?'Not started':'In progress',due:t.due,action:pp?'h7Pending:'+t.entity:'open:'+t.id,label:blocked?'See blocker':pp?'Check invoices':review?'Review':variance?'Reconcile':t.phase===0?'Start':'Continue',rank:blocked?9:review?2:pp?3:variance?4:5,icon:blocked?'lock':review?'check':variance?'rec':'list'}
  });
  for(const {f,ev,t} of open)work.push({title:ev.data.title,company:f.entity,owner:f.agent.owner,sub:checks7[f.reasons[0]]+' · '+gbp(ev.item.net),label:'Review invoice',action:'h7Finding:'+f.id,rank:1,icon:'file'});
  for(const l of journals7()){
@@ -41,7 +41,7 @@ function overview7(){
  const work=work7(),mine=work.filter(v=>v.owner===db.actor&&v.rank<9),wait=work.filter(v=>v.rank===9);
  const groups={mine,team:work.filter(v=>v.rank<9),wait};
  const active=groups[homeScope7],s=studio(),pending=reviewsOpen7(),journals=journals7(),errors=scope4(s.runs).filter(l=>!l.superseded&&l.status==='Needs attention');
- const stats=[['In review',2,all.filter(t=>t.phase===2).length,'clock'],['Overdue',4,all.filter(late).length,'calendar'],['Differences',5,all.filter(t=>gap(t)).length,'rec']];
+ const stats=[['In review',2,all.filter(t=>t.phase===2).length,'clock'],['Overdue',4,all.filter(late).length,'calendar'],['Differences',5,all.filter(t=>unexplained(t)).length,'rec']];
  const fresh=db.label==='Demo group'&&!scope4(s.incoming).length;
  return `<section class="summary7 surface">
  <div class="prog7"><div class="pair"><strong>${progress}% complete</strong><span>${done} of ${count} approved</span></div><div class="meter7"><i style="width:${progress}%"></i></div></div>

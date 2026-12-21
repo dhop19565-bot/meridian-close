@@ -25,9 +25,13 @@ function pennies(v){
 const amount=n=>n==null?'':(n/100).toFixed(2);
 const gbp=n=>n==null?'—':(n/100).toLocaleString('en-GB',{style:'currency',currency:'GBP'});
 const gap=t=>t.code&&t.gl!=null&&t.source!=null?t.gl-t.source:null;
+// Open reconciling items (support26.js) carry signed amounts. A difference is explained when they add up to it exactly.
+const openItems=t=>(t.items26||[]).filter(r=>!r.closed);
+const unexplained=t=>gap(t)==null?null:openItems(t).reduce((n,r)=>n-r.v,gap(t));
+const explained=t=>unexplained(t)===0&&openItems(t).length>0;
 const findTask=(m,id)=>m.tasks.find(t=>t.id===id);
 const waiting=(m,t)=>t.deps.map(id=>findTask(m,id)).filter(d=>d.phase!==3);
-function taskStatus(m,t){return waiting(m,t).length?4:gap(t)?5:t.phase}
+function taskStatus(m,t){return waiting(m,t).length?4:unexplained(t)?5:t.phase}
 function note(m,t,by,msg,at=new Date().toISOString()){m.history.unshift({id:t?.id||0,who:by,msg,at})}
 function invalidate(m,t,reason,force=false){
  if(force||t.phase>=2){
@@ -59,8 +63,8 @@ function saveEvidence(m,t,who,gl,source,proof,imported=false){
  if(!imported){t.hold=false;if(t.phase===0)t.phase=1}
  note(m,t,who,diff.join(' · '));automate(m)
 }
+const itemNote=t=>explained(t)?' · '+gbp(gap(t))+' difference explained by '+openItems(t).length+' open item'+(openItems(t).length>1?'s':''):'';
 function act(m,t,who,action,reason=''){
- if(t.items26?.some(r=>!r.closed)&&['approve','submit'].includes(action))throw Error('Clear reconciling items before sign-off.');
  if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');
  if(ppPending(t)&&['approve','submit'].includes(action))throw Error('Review all scanned invoices before sign-off.');
  const review=['approve','return'].includes(action);
@@ -75,14 +79,14 @@ function act(m,t,who,action,reason=''){
    if(!reason.trim())throw Error('Tell the preparer what to change.');
    t.phase=1;t.hold=true;note(m,t,who,'Changes requested · '+reason)
   }else{
-   if(!t.proof.trim()||t.code&&gap(t)!==0)throw Error('Check the supporting evidence.');
-   t.phase=3;t.escalation=null;note(m,t,who,'Approved');automate(m)
+   if(!t.proof.trim()||t.code&&unexplained(t)!==0)throw Error('Check the supporting evidence.');
+   t.phase=3;t.escalation=null;note(m,t,who,'Approved'+itemNote(t));automate(m)
   }
  }else if(action==='start'&&t.phase===0){t.phase=1;note(m,t,who,'Started')}
  else if(action==='submit'&&t.phase<2){
   if(!t.proof.trim())throw Error('Add a workpaper reference or preparation note.');
-  if(t.code&&gap(t)!==0)throw Error('Both balances must agree to the penny.');
-  t.phase=2;t.hold=false;note(m,t,who,'Submitted for review')
+  if(t.code&&unexplained(t)!==0)throw Error('Balances must agree, or open items must explain the whole difference.');
+  t.phase=2;t.hold=false;note(m,t,who,'Submitted for review'+itemNote(t))
  }else throw Error('This action is unavailable.')
 }
 function configure(m,who,fields,id=0){

@@ -49,14 +49,14 @@ function calendarView(){
  <p class="endline">Business days skip weekends and England and Wales bank holidays from December 2026 to December 2029. The calendar export includes the open tasks shown below the grid.</p>`
 }
 function alertViewBody(){
- const all=alertList(),groups=[all,all.filter(r=>r.to===db.actor||r.escalated&&db.lead===db.actor),all.filter(r=>r.escalated),all.filter(r=>!!gap(r.t))];
+ const all=alertList(),groups=[all,all.filter(r=>r.to===db.actor||r.escalated&&db.lead===db.actor),all.filter(r=>r.escalated),all.filter(r=>!!unexplained(r.t))];
  const list=groups[alertView];
  return `<div class="tabs">${['Team inbox','For me','Escalated','Differences'].map((v,i)=>`<button class="${i===alertView?'active':''}" data-do="inbox:${i}">${v}<span>${groups[i].length}</span></button>`).join('')}</div>
  <p class="endline">Reminders appear ${db.remind} working day${db.remind===1?'':'s'} before the deadline. Late tasks escalate to ${esc(team[db.lead])} after ${db.grace} working day${db.grace===1?'':'s'}. All alerts stay in this workspace.</p>
  <div class="surface">${list.map(({t,reason,to,overdue,escalated})=>{
- const detail=[t.escalation, gap(t)?gbp(gap(t))+' difference':'',waiting(month(),t).length?'Waiting on '+waiting(month(),t).map(d=>d.name).join(', '):''].filter(Boolean).join(' · ');
+ const detail=[t.escalation, unexplained(t)?gbp(unexplained(t))+' difference':'',waiting(month(),t).length?'Waiting on '+waiting(month(),t).map(d=>d.name).join(', '):''].filter(Boolean).join(' · ');
  return `<div class="alertrow">
- <span class="badge ${overdue||escalated||gap(t)?'s5':t.phase===2?'s2':'s4'}">${ic(escalated?'alert':'clock')}${reason}</span>
+ <span class="badge ${overdue||escalated||unexplained(t)?'s5':t.phase===2?'s2':'s4'}">${ic(escalated?'alert':'clock')}${reason}</span>
  <div class="jobname">${b(t.name,'open:'+t.id,'','link')}<small>${esc(entities[t.entity])} · Due ${fmt(t.due)}${detail?' · '+esc(detail):''}</small></div>
  ${person(to)}${escalated?'<small>Lead · '+esc(short(db.lead))+'</small>':b('Escalate','escalate:'+t.id,'','plain')}</div>`
  }).join('')||'<div class="empty">No alerts in this view.</div>'}</div>`

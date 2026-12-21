@@ -6,9 +6,18 @@ function stats26(t){
  const ages=items.map(r=>dayNo(lastDate(db.period))-dayNo(r.date));
  return {items,total,diff,unexplained:diff==null?null:diff-total,aged:ages.filter(n=>n>=30).length,age:Math.max(0,...ages)}
 }
+// Shown on the task to preparer and reviewer, so an explained difference is visible before approval.
+function itemsBox26(t){
+ const items=openItems(t),left=unexplained(t);
+ if(!items.length&&!gap(t))return '';
+ return `${items.length?`<h3>Open items</h3>${items.map(r=>`<div class="pair log"><span>${esc(r.date)} · ${esc(r.reason)}</span><strong>${gbp(r.v)}</strong></div>`).join('')}`:''}
+ <div class="pair"><small>Unexplained</small><strong class="${left?'late':''}">${gbp(left)}</strong></div>
+ ${explained(t)?'<p>These items explain the whole difference. Check each one before sign-off. They carry forward until cleared.</p>':''}
+ ${btn15(items.length?'Manage open items':'Explain the difference','X26Show:'+t.id,'list','link')}`
+}
 function body26(){
  const all=scoped().filter(t=>t.code);
- return `<div class="pair intro9"><div><strong>Balance substantiation</strong><p>Ledger less support, with open items by origin date. Explanations never change balances. Clear items before sign-off.</p></div>${btn15('Export','X26CSV','download')}</div>
+ return `<div class="pair intro9"><div><strong>Balance substantiation</strong><p>Ledger less support, with open items by origin date. Explanations never change balances. A reconciliation can be signed off when its open items explain the whole difference.</p></div>${btn15('Export','X26CSV','download')}</div>
  <div class="surface">${table11(['Account / company','#Ledger','#Support','#Gap','#Open items','#Unexplained','Oldest'],all.map(t=>{
  const a=stats26(t);
  return `<tr><td>${btn15(t.code+' · '+(codes[t.code]||t.name),'X26Show:'+t.id,'','link')}<small>${esc(entities[t.entity])}</small></td>${[t.gl,t.source,a.diff,a.total,a.unexplained].map(n=>num11(gbp(n))).join('')}<td>${a.items.length?a.age+' days':'—'}</td></tr>`

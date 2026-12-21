@@ -46,8 +46,8 @@ function alerts(tasks,config,now=today()){
  return tasks.filter(t=>t.phase!==3).map(t=>{
   const overdue=t.due<now,soon=shift(t.due,-config.remind)<=now;
   const escalated=!!t.escalation||overdue&&shift(t.due,config.grace)<=now;
-  const reason=escalated?'Escalated':overdue?'Overdue':gap(t)?'Variance':t.hold?'Returned':t.phase===2?'Review due':soon?(t.due===now?'Due today':'Due soon'):'';
-  return {t,reason,overdue,escalated,to:assignee(t),rank:escalated?0:overdue?1:gap(t)?2:t.hold?3:soon?4:5}
+  const reason=escalated?'Escalated':overdue?'Overdue':unexplained(t)?'Variance':t.hold?'Returned':t.phase===2?'Review due':soon?(t.due===now?'Due today':'Due soon'):'';
+  return {t,reason,overdue,escalated,to:assignee(t),rank:escalated?0:overdue?1:unexplained(t)?2:t.hold?3:soon?4:5}
  }).filter(r=>r.reason).sort((a,b)=>a.rank-b.rank||a.t.due.localeCompare(b.t.due)||a.t.id-b.t.id)
 }
 function reassign(m,t,by,to){

@@ -57,7 +57,7 @@ function clearFilters(){filter9=0;resetPlan();tab=0;q='';filter=assigned=-1;coll
 const scoped=()=>month().tasks.filter(t=>(entity<0||t.entity===entity)&&(page!==1||t.code));
 const late=t=>t.phase!==3&&t.due<today();
 const tabs=['All tasks','My work','In review','Blocked','Overdue','Variances'];
-function test(t,i){return [true,(t.phase===2?t.reviewer:t.owner)===db.actor&&t.phase!==3,t.phase===2,taskStatus(month(),t)===4,late(t),!!gap(t)][i]}
+function test(t,i){return [true,(t.phase===2?t.reviewer:t.owner)===db.actor&&t.phase!==3,t.phase===2,taskStatus(month(),t)===4,late(t),!!unexplained(t)][i]}
 function visible(){return scoped().filter(t=>test(t,tab)&&(filter<0||filter===taskStatus(month(),t))&&(assigned<0||t.owner===assigned||t.reviewer===assigned)&&[t.name,t.code||'',entities[t.entity],team[t.owner],team[t.reviewer],t.proof].join(' ').toLowerCase().includes(q.toLowerCase().trim()))}
 let contrast6=false;
 try{contrast6=localStorage.getItem('meridian-contrast')==='more'}catch{}
@@ -126,8 +126,8 @@ function task(id){
  ${t.deps.length?'<h3>Dependencies</h3>'+t.deps.map(k=>{const d=findTask(month(),k);return '<div>'+b((d.entity===t.entity?'':entities[d.entity]+' · ')+d.name,'open:'+k,d.phase===3?'check':'lock','link')+'</div>'}).join(''):''}
  ${block?'<p>All dependencies must be approved before submission.</p>':''}
  <div class="box"><h3>${t.code? t.code+' · '+esc(codes[t.code]||t.name):'Supporting evidence'}</h3>
- ${t.code?'<div class="cols">'+input('gl','Ledger (£)',amount(t.gl),disable)+input('source','Workpaper (£)',amount(t.source),(t.pp||t.map9||t.link9)?'disabled':disable)+'</div><div class="pair"><small>Difference</small><strong id="difference" class="'+(gap(t)?'late':'')+'">'+gbp(gap(t))+'</strong></div>':''}
- ${t.items26?.some(r=>!r.closed)?btn15('Resolve open items','X26Show:'+t.id,'alert'):''}
+ ${t.code?'<div class="cols">'+input('gl','Ledger (£)',amount(t.gl),disable)+input('source','Workpaper (£)',amount(t.source),(t.pp||t.map9||t.link9)?'disabled':disable)+'</div><div class="pair"><small>Difference</small><strong id="difference" class="'+(unexplained(t)?'late':'')+'">'+gbp(gap(t))+'</strong></div>':''}
+ ${t.code?itemsBox26(t):''}
  ${t.case12?caseNote12(t):""}
  ${ppEvidence(t)}
  ${ppPending(t)?'<p class="warn">Review pending invoices before submission.</p>':''}
@@ -235,8 +235,7 @@ function action(cmd){
  if(a==='save'||a==='submit'){
   const money=id=>val(id).trim()===''?null:pennies(val(id));
   const gl=t.code?money('gl'):null,source=t.code?money('source'):null,proof=val('proof').trim();
-  if(a==='submit'&&(!proof||(t.code&&(gl===null||gl!==source))))throw Error('Add evidence and resolve any balance difference first.');
-  if(a==='submit'&&t.items26?.some(r=>!r.closed))throw Error('Resolve open items first.');
+  if(a==='submit'&&(!proof||(t.code&&(gl===null||source===null||unexplained({...t,gl,source})!==0))))throw Error('Add evidence, then clear the difference or explain all of it with open items.');
   const applied=excelChoice?.applied;
   if(applied&&applied.proof===proof&&applied.value!==source)throw Error('The figure has changed since you read it from Excel. Update the evidence reference or preview the cell again.');
   if(a==='submit'&&t.pending9)throw Error('Resolve all linked app records before sign-off.');
