@@ -7,7 +7,7 @@ const lines10=p=>months10().filter(g=>g.p===p).flatMap(g=>g.rows);
 const safe10=x=>typeof x==='string'&&/^\s*[=+@-]/.test(x)&&!/^[-+]?\d+(\.\d+)?$/.test(x)?"'"+x:x;
 function csv10(name,rows){exportGrid(name+'.csv',rows.map(row=>row.map(safe10)))}
 function controls10(){
- return (service4?.gl21?glb('Refresh Dynamics','Sync21','refresh'):'')+(months10().length?glb('Excel report','Report','download'):'')+glb('Template','Template','download')+glb('Import GL','Import','upload','primary')
+ return (service4?.gl21?glb('Refresh Dynamics','Sync21','refresh'):'')+(months10().length?glb('Excel report','Report','download'):'')+(db.gl10?.d365codes?glb('Check D365 TB','TB36','check'):'')+glb('Template','Template','download')+glb('Import GL','Import','upload','primary')
 }
 function empty10(){
  return `<section class="surface empty10"><div class="mark10">${ic('rec')}</div><h2>Explore your general ledger</h2><p>Import a GBP transaction export to inspect account activity, see both sides of each journal and trace who posted it.</p><div class="tools">${glb('Import GL','Import','upload','primary')}${db.label==='Demo group'?glb('Try sample ledger','Sample','grid'):''}</div><small>Excel or CSV · Preview every import · No ledger postings</small></section>`
@@ -75,7 +75,7 @@ function preview10(sample=false){
  if(!sample){t.map=Object.fromEntries(glKeys.map(k=>[k,+val('glField'+k)]));t.fallback=+val('glFallback')}
  if(!sample)t.aliases=new Map((t.unknown||[]).slice(0,40).map((code,i)=>[code,+val('glCompany'+i)]));
  const groups=stage10(db,t.grid,t.map,t.fallback,t.aliases);
- stageGL10={layout:{header:t.grid.header,map:t.map},groups,w:db,period:db.period,actor:db.actor,rev:db.gl10?.rev||0,name:t.file.name+(t.sheets?' · '+t.sheets[t.sheet]:'')};
+ stageGL10={layout:{header:t.grid.header,map:t.map},groups,w:db,period:db.period,actor:db.actor,rev:db.gl10?.rev||0,name:t.file.name+(t.sheets?' · '+t.sheets[t.sheet]:''),d365:t.d365?d365Codes10(t):null};
  const changed=groups.filter(g=>!g.same),counts=changed.reduce((n,g)=>n+g.rows.length,0),eg=changed[0].rows[0];
  show('Verify ledger import',`<div class="gl10"><div class="pair"><h2>${counts.toLocaleString()} new or replacement lines</h2>${glb('Edit mapping','Remap','','link')}</div>
  ${t.aliases?.size?'<p>'+Array.from(t.aliases,([code,e])=>esc(code)+' → '+esc(entities[e])).join(' · ')+'</p>':''}
@@ -97,6 +97,7 @@ function confirm10(){
  const test=encodeBook({...book,spaces:book.spaces.map(s=>s===db?candidate:s)});
  if((service4?new TextEncoder().encode(test).length:test.length)>(service4?15000000:4600000))throw Error('This import exceeds local storage limits. Use a smaller extract or the local worker.');
  apply10(db,t);
+ if(t.d365)db.gl10.d365codes={...db.gl10.d365codes,...t.d365};
  const current=t.groups.find(g=>!g.same&&g.p===db.period)||t.groups.find(g=>!g.same);
  entity=-1;page=13;clearFilters();stageGL10=input10=null;
  if(typeof reset11==='function')reset11(current.p);
@@ -116,6 +117,8 @@ async function handle10(a,x){
  case 'glRemap':return map10(input10);
  case 'glPreview':return preview10();
  case 'glApply':return confirm10();
+ case 'glTB36':return tbStart36();
+ case 'glTBExport':return tbExport36();
  case 'glBatch':return batchStart10();
  case 'glCheck':return checkBatch10();
  case 'glSaveBatch':return saveBatch10();
@@ -201,4 +204,14 @@ function d365Errors10(file,r){
  <p class="warn">${n.toLocaleString()} problem${n>1?'s':''} found. Nothing was imported. Fix the export and try again.</p>
  <ul class="errors10">${r.errors.slice(0,25).map(e=>'<li>'+(e.row?'Row '+e.row+' · ':'')+(e.column?esc(e.column)+' · ':'')+esc(e.message)+'</li>').join('')}</ul>
  ${n>25?'<p>Showing the first 25.</p>':''}<p>Column rules: docs/d365-import.md in the source package.</p></div>`)
+}
+// Remember which workspace company each D365 legal entity code was matched to, for later TB checks.
+function d365Codes10(t){
+ const out={},col=t.map.e;
+ for(const r of t.grid.rows){
+  const code=String(r[col]??'').trim().toLowerCase();if(!code||code in out)continue;
+  const e=t.aliases?.get(code)??entities.findIndex(n=>n.toLowerCase()===code);
+  if(e>=0)out[code]=e
+ }
+ return out
 }
