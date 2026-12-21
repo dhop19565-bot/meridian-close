@@ -15,11 +15,11 @@ function group11(list,key){
  }
  return groups
 }
-const checks11={balance:'Unbalanced voucher',dup:'Possible duplicate',twin:'Same supplier and amount twice',asset:'May be an asset',self:'Same poster and approver',missing:'Manual · no approver shown',large:'Large manual posting',weekend:'Weekend date'};
-const reasons11={balance:'The voucher does not net to zero in the imported company month. Check the full extract.',dup:'The same supplier, invoice, account and signed value appear on different vouchers. Where the extract has no supplier column, the invoice number, account and value are compared.',twin:'Two vouchers have the same supplier name, account and value but different invoice numbers. It may be one bill keyed twice, or two real ones. Pairs that also appeared last month are left out.',asset:'A cost of £2,500 or more whose description reads like buying or installing equipment. Check it against your capitalisation policy.',self:'The names in the poster and approver fields match. Check the approval history.',missing:'This manual posting has no approver value in the extract. Check the source workflow.',large:'A manual line meets the selected absolute amount threshold.',weekend:'The accounting date is Saturday or Sunday. Confirm the intended period.'};
+const checks11={balance:'Unbalanced voucher',dup:'Possible duplicate',again:'Already entered in an earlier month',near:'Same invoice number, similar amount',cross:'Same bill in two companies',moved:'Not the usual account',twin:'Same supplier and amount twice',asset:'May be an asset',self:'Same poster and approver',missing:'Manual · no approver shown',large:'Large manual posting',weekend:'Weekend date'};
+const reasons11={balance:'The voucher does not net to zero in the imported company month. Check the full extract.',dup:'The same supplier, invoice, account and signed value appear on different vouchers. Where the extract has no supplier column, the invoice number, account and value are compared. Bills cancelled by a credit note with the same number are left out.',again:'The same supplier, invoice number, account and value were posted in an earlier month. Numbers that come round every month, such as contract numbers, are left out.',near:'The same supplier and invoice number appear on two vouchers with nearly the same amount, the same digits in another order, or a nought too many or too few.',cross:'Another company in this workspace has the same supplier, invoice number and value. Check which company the bill belongs to, or whether it was shared.',moved:'This looks like a regular bill that went to a different account in each of the last three months.',twin:'Two vouchers have the same supplier name, account and value but different invoice numbers. It may be one bill keyed twice, or two real ones. Pairs that also appeared last month are left out.',asset:'A cost of £2,500 or more whose description reads like buying or installing equipment. Check it against your capitalisation policy.',self:'The names in the poster and approver fields match. Check the approval history.',missing:'This manual posting has no approver value in the extract. Check the source workflow.',large:'A manual line meets the selected absolute amount threshold.',weekend:'The accounting date is Saturday or Sunday. Confirm the intended period.'};
 // Supplier names are typed in different ways, so company endings, punctuation and invoice words are ignored.
-const same11=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w&&!/^(ltd|limited|plc|llp|inv|invoice|no|bill|the)$/.test(w)).join(' ');
-const asset11=s=>(/\b(new|purchase[sd]?|install(ed|ation)?|fit ?out|refurbish(ed|ment)|supply and (fit|install))\b/i.test(s)||/\b(forklift|boiler|server|laptops?|vehicle|van|machine|machinery|racking|furniture|air conditioning)\b/i.test(s))&&!/\b(hire|hosting|rental|rent|leas(e|ing)|service|servicing|maintenance|repairs?|subscription|licen[cs]e|insurance|new (year|starter|hire|joiner)s?)\b/i.test(s);
+const same11=s=>String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w&&!/^(ltd|limited|plc|llp|inv|invoice|no|bill|the|purchase|vendor|supplier|customer|payment|receipt|grni)$/.test(w)).join(' ');
+const asset11=t=>{const s=String(t||'').replace(/\bpurchase (invoice|order|ledger|inv|credit)\b/ig,' ');return (/\b(new|replacement|refit|resurfacing|upgrade|purchase[sd]?|install(ed|ation)?|fit ?out|refurbish(ed|ment)|supply and (fit|install))\b/i.test(s)||/\b(forklift|boiler|server|laptops?|vehicle|van|machine|machinery|racking|furniture|air conditioning|equipment|terminals?|tills?|computers?|printers?|\d+ ?x|x ?\d+)\b/i.test(s))&&!/\b(hire|hosting|rental|rent|leas(e|ing)|service|servicing|maintenance|repairs?|subscription|licen[cs]e|insurance|new (year|starter|hire|joiner)s?)\b/i.test(s)};
 function summarize11(groups,p,threshold,basis='month'){
  const prev=basis==='year'?(+p.slice(0,4)-1)+p.slice(4):previous10(p),now=groups.filter(g=>g.p===p),was=groups.filter(g=>g.p===prev);
  const rows=now.flatMap(g=>g.rows),prior=was.flatMap(g=>g.rows);
@@ -31,11 +31,27 @@ function summarize11(groups,p,threshold,basis='month'){
  // Without a supplier column the invoice number has to do, and it must have digits in it to be one.
  const bill=r=>norm(r.ref).replace(/[^a-z0-9]/g,'').replace(/^(invoice|inv)(?=\d)/,'');
  const dup=group11(rows.filter(r=>r.ref&&r.v!==0&&(r.party||/\d{3}/.test(r.ref))),r=>key11(r.e,same11(r.party),bill(r),r.a,r.v));
- for(const set of dup.values())if(new Set(set.map(x=>x.j)).size>1)for(const r of set)add(r,'dup');
+ // A bill, its credit note and the bill again is one bill, not two.
+ const mirror=r=>key11(r.e,same11(r.party),bill(r),r.a,-r.v);
+ for(const set of dup.values())if(new Set(set.map(x=>x.j)).size>1&&set.length-(dup.get(mirror(set[0]))?.length||0)>1)for(const r of set)add(r,'dup');
  // Costs only: the same bill keyed under another invoice number.
  const cost=r=>r.v>0&&(typeof settings16==='function'?settings16(db).prefix:'5,6,7,8').split(',').some(k=>r.a.startsWith(k.trim())),named=r=>same11(r.party||(typeof party16==='function'?party16(r.text):''));
  const twins=list=>group11(list.filter(r=>r.ref&&r.v>=10000&&cost(r)&&named(r)),r=>key11(r.e,named(r),r.a,r.v)),usual=twins(prior);
  for(const [k,set] of twins(rows))if(set.length===2&&set[0].j!==set[1].j&&bill(set[0])!==bill(set[1])&&!(usual.get(k)?.length>1))for(const r of set)add(r,'twin');
+ // The same bill in an earlier month, in another company, or keyed again with the amount slightly wrong.
+ const numbered=r=>r.ref&&/\d{3}/.test(r.ref)&&cost(r),digits=v=>[...String(v)].sort().join('').replace(/^0+/,''),billKey=r=>key11(r.e,named(r),bill(r),r.a,r.v),earlier=new Map();
+ for(const g of groups)if(g.p<p)for(const r of g.rows)if(numbered(r)&&r.v>=10000){const k=billKey(r);earlier.set(k,(earlier.get(k)||new Set()).add(g.p))}
+ const credited=new Set([...prior,...rows].filter(r=>r.ref&&r.v<0).map(r=>key11(r.e,bill(r),r.a,-r.v)));
+ for(const r of rows)if(numbered(r)&&earlier.get(billKey(r))?.size===1&&!credited.has(key11(r.e,bill(r),r.a,r.v)))add(r,'again');
+ for(const set of group11(rows.filter(r=>numbered(r)&&r.v>=10000),r=>key11(r.e,named(r),bill(r),r.a)).values()){
+  if(set.length!==2||set[0].j===set[1].j||set[0].v===set[1].v||credited.has(key11(set[0].e,bill(set[0]),set[0].a,set[0].v))||credited.has(key11(set[0].e,bill(set[0]),set[0].a,set[1].v)))continue;
+  const [x,y]=set.map(r=>r.v);if(digits(x)===digits(y)||Math.abs(x-y)*20<=Math.max(x,y))for(const r of set)add(r,'near')
+ }
+ for(const set of group11(rows.filter(r=>numbered(r)&&r.v>=10000&&named(r)),r=>key11(named(r),bill(r),r.v)).values())if(new Set(set.map(r=>r.e)).size>1)for(const r of set)add(r,'cross');
+ if(typeof regular16==='function')for(const e of new Set(now.map(g=>g.e))){
+  const months=[p];while(months.length<4)months.push(previous10(months.at(-1)));
+  for(const s of regular16(months.map(m=>groups.find(g=>g.e===e&&g.p===m)?.rows||[]),(settings16(db).prefix)))if(s.moved&&flags.has(s.moved))add(s.moved,'moved')
+ }
  for(const r of rows)if(r.v>=250000&&cost(r)&&asset11(r.text||''))add(r,'asset');
  for(const entries of journals.values())if(totals10(entries).net!==0)for(const r of entries)add(r,'balance');
  for(const r of rows){

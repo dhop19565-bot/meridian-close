@@ -2,7 +2,7 @@
 // Bank rec agent. It prepares a bank reconciliation it has been given, and a person approves it.
 // Rules do the matching. AI only sees what the rules leave over, and only proposes: every proposal is checked here before it is used.
 // No browser code. The worker re-runs feed31 on whatever the agent saves (agents.cjs), so an invented open item is refused.
-const plain51=/^(receipts?|rcpts?|payments?|pymts?|pmts?|ltd|plc|llp|paid|from|with|bank|bacs|chaps|faster|transfer|direct|debit|credit|card|limited|services?|invoice|inv|the|and|for|to|ref|reference|january|february|march|april|june|july|august|september|october|november|december)$/;
+const plain51=/^(customers?|vendors?|suppliers?|runs?|slips?|paying|counter|receipts?|rcpts?|payments?|pymts?|pmts?|ltd|plc|llp|paid|from|with|bank|bacs|chaps|fpi|fpo|bgc|tfr|chq|cheque|faster|transfer|direct|debit|credit|card|limited|services?|invoice|inv|the|and|for|to|ref|reference|january|february|march|april|june|july|august|september|october|november|december)$/;
 const words51=s=>new Set(norm16(s).split(/[^a-z0-9]+/).filter(x=>x.length>=3&&!plain51.test(x)&&!/^\d{1,4}$/.test(x)));
 const named51=s=>[...words51(s)].some(x=>/[a-z]/.test(x));
 const lineText51=l=>[l.text,l.party,l.ref].filter(Boolean).join(' ');
@@ -13,6 +13,36 @@ const days51=(a,b)=>Math.abs(dayNo(a)-dayNo(b));
 const quotes51=(text,ref)=>{const r=norm16(ref);return r.length>=5&&/\d/.test(r)&&norm16(text).includes(r)};
 const statement51=(t,p)=>(db.bank31||[]).find(s=>s.p===p&&s.e===t.entity&&s.a===String(t.code));
 function match51(s,b,g,how,extra={}){link31(s,b,g);Object.assign(s.groups.at(-1),{how,...extra})}
+// One statement line for many ledger lines: a payment run or a paying-in slip. Only for statement lines that name nobody.
+//  1. Every open payment (or receipt) posted on one day within three days adds up to it exactly.
+//  2. Open lines with consecutive voucher numbers add up to it.
+//  3. One set of open lines within three days adds up to it, and there are so few possible sets that chance is ruled out.
+// 2 and 3 are called out to the reviewer. Where two sets fit, nothing is matched.
+const sign51=v=>v<0?-1:1;
+function groups51(s,pair,usedB,usedG,whole){
+ const {gl}=recon31(s),bank=s.bank.map((l,i)=>i).filter(i=>!usedB.has(i)&&!named51(s.bank[i].text)).sort((a,b)=>s.bank[a].d<s.bank[b].d?-1:1),order=gl.map((l,i)=>i).sort((a,b)=>gl[a].j<gl[b].j?-1:gl[a].j>gl[b].j?1:a-b);
+ const near=(x,days=3)=>i=>!usedG.has(i)&&sign51(gl[i].v)===sign51(s.bank[x].v)&&days51(gl[i].d,s.bank[x].d)<=days,open=()=>bank.filter(x=>!usedB.has(x));
+ const single=x=>gl.some((l,i)=>near(x)(i)&&l.v===s.bank[x].v),dates=(g,d=[...new Set(g.map(i=>gl[i].d))])=>d.join(' and ');
+ if(whole)for(const x of open()){
+  if(single(x))continue;
+  const fits=[...group11(order.filter(near(x)),i=>gl[i].d).values()].filter(g=>g.length>1&&sum9(g.map(i=>gl[i].v))===s.bank[x].v);
+  if(fits.length===1)pair([x],fits[0],'Adds up to all '+fits[0].length+' lines posted on '+dates(fits[0]))
+ }
+ if(whole)return;
+ for(const x of open()){
+  if(single(x))continue;
+  const side=order.filter(i=>sign51(gl[i].v)===sign51(s.bank[x].v)),fits=[];
+  for(let i=0;i<side.length&&fits.length<2;i++)for(let k=i,sum=0;k<side.length&&near(x,5)(side[k]);k++){sum+=gl[side[k]].v;if(k>i&&sum===s.bank[x].v)fits.push(side.slice(i,k+1));if(Math.abs(sum)>=Math.abs(s.bank[x].v))break}
+  if(fits.length===1)pair([x],fits[0],'Adds up to '+fits[0].length+' lines with consecutive vouchers',{weak:true})
+ }
+ for(const x of open()){
+  const v=Math.abs(s.bank[x].v),g=order.filter(i=>near(x)(i)&&Math.abs(gl[i].v)<v),total=sum9(g.map(i=>Math.abs(gl[i].v)));
+  if(single(x)||g.length<2||g.length>16||total<v||2**g.length>total/100)continue;
+  let fit=null,many=false;
+  for(let mask=1;mask<2**g.length&&!many;mask++){let sum=0;for(let k=0;k<g.length;k++)if(mask>>k&1)sum+=Math.abs(gl[g[k]].v);if(sum===v){many=!!fit;fit=mask}}
+  if(fit&&!many)pair([x],g.filter((_,k)=>fit>>k&1),'The only lines within three days that add up to it',{weak:true})
+ }
+}
 // Strictest rule first. Two lines that fit equally well are left for a person unless they are interchangeable copies.
 function rules51(s){
  // link31 works the whole statement out again for every pair, which is slow on a long one, so open lines are tracked here instead.
@@ -48,14 +78,16 @@ function rules51(s){
   if(g.length&&copies(g)&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).filter(y=>alike51(s.bank[y],d.gl[g[0]])).length===1){pairs.push([x,g[0]]);taken.add(g[0])}
  }
  for(const [x,g] of pairs)pair([x],[g],'Same amount and name within 5 days');
+ groups51(s,pair,usedB,usedG,true);
  // Same amount but nothing in common in the wording. Matched, and called out to the reviewer. The date must be the same,
  // or within 5 days when the statement line has no name on it to disagree with.
  for(const {b,g} of same())if(b.length===1&&g.length===1)pair(b,g,'Same date and amount only',{weak:true});
  d=recon31(s);
  for(const x of d.b){
   const l=s.bank[x],g=near(l.v,l.d,d.g,i=>d.gl[i]);
-  if(!named51(l.text)&&g.length===1&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).length===1)pair([x],g,'Same amount within 5 days, no name on the statement',{weak:true})
+  if((!named51(l.text)||g.length===1&&!named51(lineText51(d.gl[g[0]])))&&g.length===1&&near(l.v,d.gl[g[0]].d,d.b,i=>s.bank[i]).length===1)pair([x],g,'Same amount within 5 days, no name to compare',{weak:true})
  }
+ groups51(s,pair,usedB,usedG,false);
  return s.groups.length-before
 }
 // What the AI may see: the lines left over, under made-up names, and nothing else.
@@ -89,8 +121,20 @@ const digits51=v=>[...String(Math.abs(v))].sort().join('');
 function findings51(s,hints={}){
  const d=recon31(s),end=lastDate(s.p),out=[],paired=new Set();
  const say=(name,l,id,kind,text)=>out.push({line:name,kind,v:l.v,text:gbp(l.v)+' on '+l.d+' · '+id+' · '+(l.text||'no description')+'. '+text+(hints[name]&&kind!=='timing'?' AI suggestion, not checked: '+hints[name]:'')});
+ // Items brought forward that this month's statement settles are cleared by feed31, so they need no question.
+ const task=task31(s),carried=(task?.items26||[]).filter(r=>(!r.closed||r.closed31===key31(s))&&r.from31!==key31(s)&&r.date<s.p+'-01'),settles=(v,list)=>carried.filter(r=>r.v===-v).length===1&&list.filter(w=>w===v).length===1;
+ const all=[...d.b.map(i=>-s.bank[i].v),...d.g.map(i=>d.gl[i].v)],quiet=new Set();
+ for(const x of d.b)if(settles(-s.bank[x].v,all))quiet.add('B'+x);
+ for(const x of d.g)if(settles(d.gl[x].v,all)){quiet.add('L'+x);paired.add('L'+x)}
  for(const x of d.b){
-  const l=s.bank[x];
+  const l=s.bank[x];if(quiet.has('B'+x))continue;
+  // Paid in and straight back out, such as a returned direct debit: nothing to post, but someone should know why.
+  const back=d.b.filter(y=>y!==x&&!quiet.has('B'+y)&&s.bank[y].v===-l.v&&days51(s.bank[y].d,l.d)<=5&&s.bank[y].d>=l.d);
+  if(back.length===1&&/\b(unpaid|returned?|reversal|reversed|recall(ed)?|refund|rejected)\b/i.test(l.text+' '+s.bank[back[0]].text)){quiet.add('B'+back[0]);say('B'+x,l,l.id,'cancelled','It was reversed on '+s.bank[back[0]].d+' ('+s.bank[back[0]].id+'), so the two come to nothing. Check whether it will be taken again.');continue}
+  if(!named51(l.text)){
+   const sets=[...group11(d.g.filter(i=>!paired.has('L'+i)&&sign51(d.gl[i].v)===sign51(l.v)&&days51(d.gl[i].d,l.d)<=3),i=>d.gl[i].d).values()].map(g=>({g,sum:sum9(g.map(i=>d.gl[i].v))})).filter(({g,sum})=>g.length>2&&sum!==l.v&&Math.abs(sum-l.v)*20<=Math.abs(l.v));
+   if(sets.length===1){const {g,sum}=sets[0];g.forEach(i=>paired.add('L'+i));say('B'+x,l,l.id,'amount','The '+g.length+' lines posted on '+d.gl[g[0]].d+' come to '+gbp(sum)+', which is '+gbp(Math.abs(l.v-sum))+' different. Find the payment that was added, dropped or changed.');continue}
+  }
   let g=d.g.filter(i=>!paired.has('L'+i)&&Math.sign(d.gl[i].v)===Math.sign(l.v)&&d.gl[i].v!==l.v&&days51(d.gl[i].d,l.d)<=5&&(alike51(l,d.gl[i])||quotes51(l.text,d.gl[i].ref)));
   // Two unrelated lines for one customer are not a mistyped amount, so the figures must be close or use the same digits.
   g=g.filter(i=>Math.abs(d.gl[i].v-l.v)*20<=Math.abs(l.v)||digits51(d.gl[i].v)===digits51(l.v));
