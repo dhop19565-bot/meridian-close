@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. Next gap: lock a finished month, with close analytics. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. Next gap: import a checklist from CSV or Excel, with bulk edits. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Month lock and close performance (Claude Code, branch feature/month-lock)
+
+- Finance desk > Close control (dist/close39.js). The close lead locks a month once every task and journal is approved and earlier months are locked. Unlocking is latest first and needs a reason.
+- `monthSeal` in dist/model.js covers everything that belongs to a month. **A new list with a month in it must be added there.** `persist()` undoes a change to a locked month, and the worker refuses it (`reviewLocks`).
+- Only the close lead can hand over the lead role. `node worker.cjs --set-lead "<workspace id>" "<name>"` is the way out if the lead has left.
+- Performance figures (closed on, on time, review wait, sent back, reopened) are read from the activity log.
+- Tests: test-month-lock.cjs.
 
 ### 2026-12-21: Review notes and the parity list (Claude Code, branch feature/review-notes)
 

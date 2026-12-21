@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,locked,monthSeal,lockProblems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -201,12 +201,36 @@ function reviewChanges(before,after,person,fileInfo=()=>null){
  }
  const kept=new Set(Object.entries(after.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>p+'/'+t.id)));
  for(const [k,t] of old)if(t.phase===3&&!kept.has(k))violations.push({period:k.split('/')[0],task:t.id,name:t.name,rule:'deleted-after-approval',message:k.split('/')[0]+' · '+(t.name||'task '+t.id)+': approved tasks cannot be deleted. Reopen first.'});
+ reviewLocks(before,after,me,approvals,violations);
  reviewFiles(before,after,fileInfo,violations);
  reviewNotes(before,after,people,me,approvals,violations);
  reviewPrepayments(before,after,people,me,approvals,violations);
  reviewRuns(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// Locked months: nothing in them changes. Only the close lead locks, unlocks (latest first, with a reason) or hands over the lead role.
+function reviewLocks(before,after,me,approvals,violations){
+ if(!before)return;
+ const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null),lead=before.lead;
+ if(!eq(lead,after.lead)&&me!==lead)violations.push({rule:'not-lead',message:'Only the close lead can hand over the lead role.'});
+ for(const p of new Set([...Object.keys(before.months),...Object.keys(after.months||{})])){
+  const was=before.months[p],now=after.months?.[p],a=was?.lockLog38||[],b=now?.lockLog38||[],bad=(rule,text)=>violations.push({record:'month',period:p,rule,message:p+': '+text});
+  if(was?.lock38&&!now){bad('locked','a locked month cannot be removed.');continue}
+  if(!eq(a,b.slice(0,a.length))){bad('history-changed','the lock record cannot be edited.');continue}
+  const added=b.slice(a.length);
+  if(!added.length){
+   if(!eq(was?.lock38,now?.lock38))bad('history-changed','a lock must be recorded.');
+   else if(was?.lock38&&core.monthSeal(before,p)!==core.monthSeal(after,p))bad('locked','this month is locked. The close lead can unlock it.');
+   continue
+  }
+  if(me<0||me!==lead){bad(me<0?'no-identity':'not-lead','only the close lead can lock or unlock a month.');continue}
+  const last=added.at(-1);let state=!!was?.lock38;
+  if(added.some(r=>r.by!==me||r.action!==(state?'Unlocked':'Locked')||state&&!r.reason?.trim()||(state=!state,false))||!eq(now.lock38,state?{by:last.by,at:last.at}:null)){bad('history-changed','the lock record is not valid.');continue}
+  if(state&&core.lockProblems(after,p).length){bad('not-ready',core.lockProblems(after,p)[0]+'.');continue}
+  if(!state&&Object.keys(after.months).some(k=>k>p&&core.locked(after,k))){bad('locked','unlock later months first.');continue}
+  for(const r of added)approvals.push({action:'month '+r.action.toLowerCase(),period:p,by:after.people[me],reason:r.reason||undefined})
+ }
 }
 // Review notes (points38): append-only threads. Everything is written under the signed-in name, and approval needs every note cleared.
 function reviewPoints(was,t,me,bad){
@@ -437,6 +461,7 @@ async function cycle(store,dir,config,env,transport=fetch){
   try{ev=core.fromLine(space,line,origin)}catch{errors++;continue}
   const key=JSON.stringify([ev.entity,ev.id]),prev=byKey.get(key);
   if(prev){if(core.conflict4(prev,ev))conflicts++;else skipped++;continue}
+  if(core.locked(space,ev.period)){warnings.includes('Lines for a locked month were left out')||warnings.push('Lines for a locked month were left out');continue}
   if(staged.length>=100){warnings.push('Additional lines queued for next poll');break}
   if(optAI(env)){
    try{const ai=await extractAI(ev.data.description,env,transport,[...core.labels4(s).map(l=>l.name),"Other","Unclear"]);if(ai)ev=core.fromLine(space,line,origin,ai)}
@@ -709,6 +734,17 @@ if(require.main===module){
  if(process.argv[2]==='--mcp'){mcp35(dir,process.env.MERIDIAN_MCP_WORKSPACE);return}
  const store=database(dir);
  if(process.argv[2]==='--history'){console.table(store.history());store.close();return}
+ // For a lead who has left or has no login. Everyone else hands the role over in Workspace settings.
+ if(process.argv[2]==='--set-lead'){
+  try{
+   const row=store.read(),book=core.decodeBook(row.data),w=book.spaces.find(w=>w.studio?.id===process.argv[3]),i=w?w.people.indexOf(process.argv[4]):-1;
+   if(i<0)throw Error('Use --set-lead "<workspace id>" "<team member>".');
+   const from=w.people[w.lead];w.lead=i;
+   if(!store.save(core.encodeBook(book),row.version))throw Error('Someone saved at the same time. Run it again.');
+   store.audit('lead set',{workspace:w.studio.id,from,to:w.people[i]});console.log('Close lead is now '+w.people[i]+'. Restart the worker if it is running.')
+  }catch(e){console.error(e.message);process.exitCode=1}finally{store.close()}
+  return
+ }
  if(process.argv[2]==='--audit'){console.table(store.auditRows(Number(process.argv[3])||50));store.close();return}
  if(process.argv[2]==='--audit-verify'){const r=store.auditVerify();console.log(r.ok?'Audit log intact · '+r.count+' entries':'Audit log BROKEN at entry '+r.brokenAt);store.close();process.exitCode=r.ok?0:1;return}
  if(process.argv[2]==='--recover'){
