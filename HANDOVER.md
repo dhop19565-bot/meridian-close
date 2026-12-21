@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast parity"**. Work down docs/parity.md, one PR per gap. This replaces the earlier "no new product areas" limit. The live D365 connector stays paused.
 
-1. docs/parity.md: the gap list is built except where a row says Partly. Next in value: a real close run in it, then the D365 sandbox. Also open: suggested accruals miss costs whose description is worded differently each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
+1. docs/parity.md: the gap list is built except where a row says Partly. Next in value: a real close run in it, then the D365 sandbox. Also open: suggested accruals miss costs whose description and amount both change each month. Consider matching on voucher or vendor account from a D365 vendor transactions export.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,15 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Messy month end, and the checks it improved (Claude Code, branch feature/messy-month)
+
+- tools/make-messy-month.cjs writes a fictional month end for six companies, with an answer key. `node tools/make-messy-month.cjs <folder> 4000` gives about 85,000 lines, 12000 gives about 250,000. Do not commit its output.
+- Results and what is still missed: docs/messy-month.md.
+- D365 exports have no supplier column, so the duplicate check never fired on them. It now uses the invoice number, and a weaker check raises the same supplier and amount under two invoice numbers.
+- New ledger check for costs that read like equipment. Suggested accruals also recognise a fixed amount whose wording changes every month.
+- Bank rules: cut-off descriptions match, "pymt", "rcpt" and "ltd" no longer count as a shared name (they caused wrong matches), and people get the same rules as the agent in Cash matching.
+- Tests: test-messy-month.cjs runs a smaller version of the month on every build.
 
 ### 2026-12-21: Big ledgers and saving at the same time (Claude Code, branch feature/big-ledgers)
 

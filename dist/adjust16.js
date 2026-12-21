@@ -26,7 +26,7 @@ function candidates16(w,e,p){
  const policy=settings16(w),now=rows16(w,e,p),src=rev16(w,e,p),out=[];
  if(!now.length)return out;
  const who=l=>who16(w,l),valid=r=>r.v>0&&who(r)&&policy.prefix.split(',').some(k=>r.a.startsWith(k.trim()));
- const key=r=>JSON.stringify([norm16(who(r)),r.a]);
+ const key=r=>JSON.stringify([same11(who(r))||norm16(who(r)),r.a]);
  const previous=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(valid),key));
  const existing=new Set(now.filter(who).map(key));
  const accepted=w.months[p]?.tasks.find(t=>t.entity===e&&t.pp)?.pp?.items||[];
@@ -38,6 +38,15 @@ function candidates16(w,e,p){
   const code=led16(history[0]);
   const warning=[now.some(x=>x.a===r.a&&!x.party&&!(w.gl10?.d365codes&&x.text)||x.a===policy.credit&&norm16(x.party)===norm16(who(r)))&&'Possible current accrual or uncoded supplier. Check the ledger.',code.length>1&&'Split across '+code.length+' sets of dimensions, like last month.'].filter(Boolean).join(' ');
   out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:who(r),expense:r.a,led:code[0].led,...(code.length>1&&{weights:code}),value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
+ }
+ // The wording can change every month while the amount does not: one line for exactly this amount on this account in each of the last
+ // three months, none this month, and not already suggested by name.
+ const cost=l=>l.v>=policy.min&&policy.prefix.split(',').some(k=>l.a.startsWith(k.trim())),fixed=l=>JSON.stringify([l.a,l.v]),byValue=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(cost),fixed)),paid=new Set(now.filter(cost).map(fixed)),named=new Set(out.flatMap(r=>r.history));
+ for(const [k,[r]] of byValue[0]){
+  const history=byValue.map(g=>g.get(k)||[]);
+  if(paid.has(k)||history.some(g=>g.length!==1)||named.has(r))continue;
+  if(new Set(history.map(g=>key(g[0]))).size===1)continue;
+  out.push({id:key11(e,p,'acc','amount',k),kind:'Accrual',e,p,src,vendor:who(r)||r.text||'Unnamed cost',expense:r.a,led:r.led||r.a,value:r.v,credit:policy.credit,history:history.flat(),values:history.map(()=>r.v),warning:'The descriptions differ each month, so check these are one supplier.',reason:'Same amount for three months'})
  }
  for(const [i,r] of now.entries()){
   if(!valid(r)||r.v<policy.min||!r.ref)continue;
