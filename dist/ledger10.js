@@ -18,7 +18,9 @@ const fields10={
  type:['Source','Journal type','Posting type','Origin'],
  id:['Line ID','Transaction ID','RecId','Voucher line'],
  adjustment:['Adjustment ID','Meridian ID'],
- opening:['Opening balance','Opening GBP'],dept:['Department','Cost centre','Cost center'],loc:['Location','Site'],project:['Project','Property','Project ID']
+ opening:['Opening balance','Opening GBP'],dept:['Department','Cost centre','Cost center'],loc:['Location','Site'],project:['Project','Property','Project ID'],
+ // The account with its dimensions, as D365 shows it. Kept only when it says more than the main account.
+ led:['Ledger account']
 };
 const glKeys=Object.keys(fields10);
 const previous10=p=>iso(new Date(Date.parse(p+'-01T00:00Z')-86400000)).slice(0,7);
@@ -102,6 +104,7 @@ function stage10(w,grid,map,fallback=-1,aliases=new Map()){
    const v=signed?money10(get('net')):dr-cr;
    const r={e,d,j,a,v};
    for(const k of ['n','text','by','ok','ref','party','type','id','adjustment','dept','loc','project'])if(get(k))r[k]=get(k);
+   if(get('led')&&get('led')!==a)r.led=get('led');
    const key=e+'/'+p;
    if(r.id){
     const token=JSON.stringify([key,j,r.id]);

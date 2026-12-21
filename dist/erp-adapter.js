@@ -90,8 +90,8 @@ function erpPreviousPeriod(p){
  same preview, duplicate and control-total checks as any other GL file.
 */
 function erpToLedgerGrid(lines){
- const header=['Company','Date','Voucher','Account','Debit','Credit','Currency','Description','Line ID','Journal type','Department','Cost centre','Reference','Counterparty'];
+ const header=['Company','Date','Voucher','Account','Debit','Credit','Currency','Description','Line ID','Journal type','Department','Cost centre','Reference','Ledger account','Counterparty'];
  const p=v=>v?(v/100).toFixed(2):'';
- return [header,...lines.map(l=>[l.entity,l.date,l.voucher,l.mainAccount,p(l.debit),p(l.credit),l.currency,l.description,l.lineId,l.postingType,l.dimensions.Department||'',l.dimensions.CostCenter||'',l.documentNumber,l.counterparty||''])]
+ return [header,...lines.map(l=>[l.entity,l.date,l.voucher,l.mainAccount,p(l.debit),p(l.credit),l.currency,l.description,l.lineId,l.postingType,l.dimensions.Department||'',l.dimensions.CostCenter||'',l.documentNumber,l.ledgerAccount,l.counterparty||''])]
 }
 if(typeof module!=='undefined'&&typeof __filename==='string'&&/erp-adapter\.js$/.test(__filename))module.exports={erpAdapters,registerErpAdapter,erpAdapter,erpMovements,erpTieOut,erpPreviousPeriod,erpToLedgerGrid};

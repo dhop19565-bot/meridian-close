@@ -29,8 +29,10 @@ Keep the reference at the start of the line text. Meridian uses it to confirm th
 ## Suggested accruals and deferrals
 
 - An accrual is exported with its reversal. A deferral has no reversal, because the prepayment schedule releases it.
-- Enter the prepayment account your D365 uses. Meridian's own `1200` is only the default.
-- The lines carry main accounts without dimensions. If your account structure requires dimensions, set defaults in D365 or add them to `ACCOUNTDISPLAYVALUE` before importing.
+- A D365 GL export has no supplier column. Meridian uses the line description instead, without references, numbers and month names, so a cost is recognised only if its description stays the same each month.
+- The expense account starts with the dimensions that carried most of last month's cost. If last month was split across several, it says so. The preparer can change the dimensions but not the main account.
+- The preparer enters the accrual or prepayment account your D365 uses. Meridian remembers it, and warns if the imported ledger has never used it.
+- The reviewer sees both accounts, and neither can change after approval. Import the GL again if it was imported before dimensions were kept.
 - Finance desk → Posting control confirms them from the reference in the description after the next GL import.
 
 The General journal entity does not support intercompany transactions.
