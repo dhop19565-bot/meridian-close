@@ -20,8 +20,8 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 | 2 | Lock a finished month, with close analytics | Yes | Yes | Built |
 | 3 | Import a checklist from CSV or Excel, bulk edits | Yes | Yes | Built |
 | 4 | Match transactions between any two sources | Cash | Yes | Built |
-| 5 | Information requests with due dates and files | No | Yes | Next |
-| 6 | More than one reviewer | Yes | Yes | To do |
+| 5 | Information requests with due dates and files | No | Yes | Built |
+| 6 | More than one reviewer | Yes | Yes | Next |
 | 7 | Notifications by Slack, Teams or email | Yes | Yes | To do |
 | 8 | Controls library and testing | Partly | Yes | To do |
 | 9 | Materiality thresholds on reconciliations | Yes | Yes | To do |

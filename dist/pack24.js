@@ -15,6 +15,7 @@ function status24(){
  ['Unconfirmed postings and reversals',posting25().filter(x=>!x.exact).length,'deskGo:X25'],
  ...Object.keys(schemas27).map((kind,i)=>[schemas27[kind].name+' pending review',registerRows27(kind).filter(r=>r.status!=='approved').length,'deskGo:'+routes35[kind]]),
  ['Journals to finish or confirm in the GL',open36(),'deskGo:X36'],
+ ['Information requests still open',requests42().filter(r=>waiting42(r)||r.status==='submitted').length,'deskGo:X42'],
  ['Unapproved tasks',open.length,'nav:0'],
  ['Unresolved automated journal reviews',(db.studio?.runs||[]).filter(r=>r.period===p&&r.waiting&&scope.includes(r.entity)).length,'h7Journals'],
  ['Missing company extracts',scope.filter(e=>!rows16(db,e,p).length).length,'nav:13'],
