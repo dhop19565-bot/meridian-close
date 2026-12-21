@@ -6,7 +6,7 @@ const map35=[
  ['General ledger','Local','Import CSV or Excel, drill down to vouchers, compare accounts and review posting metadata.','nav:13'],
  ['Variance analysis','Partial','Period movements, driver explanations and review notes. No autonomous investigation across external systems.','nav:13'],
  ['Transaction monitoring','Partial','Custom rules on refreshed ledger lines. No continuous cross-system policy service.','deskGo:X30'],
- ['Journals','Partial','Propose, review and export. Check imported postings and reversals. No ERP write-back.','deskGo:X25'],
+ ['Journals','Partial','Write, propose, review and export. Reversing and monthly journals. Check imported postings and reversals. No ERP write-back.','deskGo:X25'],
  ['Billing & revenue','Partial','Contracts, usage tiers, draft invoices and monthly releases. CSV usage reconciliation. No invoice delivery, live event feed or complex performance obligations.','deskGo:X27'],
  ['Cash management','Partial','Statement CSV matching, splits, draft cash entries and a 13-week forecast. No direct bank feeds or payments.','deskGo:X31'],
  ['Bills & prepayments','Partial','Bills, payments and due dates entered manually. Invoice detection and prepayment workpapers run separately.','deskGo:X35B'],

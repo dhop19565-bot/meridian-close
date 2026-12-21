@@ -198,6 +198,24 @@ async function signIn(handler,login,password){
   await refused('rev',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}},'not-preparer');
   assert.equal((await attempt('oth',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}})).code,200);
   assert.equal(store.auditRows(3).find(r=>r.action==='export requested').login,'oth');
+  // Journals people write: same review rules, plus they must balance and an exported one is final
+  const jnl={uid:'jnl-1',e:0,p:w0.period,date:w0.period+'-31',name:'Fictional rent',lines:[{a:'6100',v:5000,text:''},{a:'2300',v:-5000,text:''}],reverse:false,repeat:false,basis:'Fictional lease',owner:O,reviewer:R,status:'submitted',history:[]};
+  const add=x=>w=>{(w.journals36??=[]).push(structuredClone({...jnl,...x}))};
+  await refused('rev',add({}),'not-preparer');
+  await refused('oth',add({status:'approved'}),'created-approved');
+  await refused('oth',add({reviewer:O}),'self-approval');
+  await refused('oth',add({lines:[{a:'6100',v:5000},{a:'2300',v:-4999}]}),'unbalanced');
+  await refused('oth',add({lines:[]}),'unbalanced');
+  assert.equal((await attempt('oth',add({}))).code,200);
+  await refused('oth',w=>{rec(w,'journals36','jnl-1').status='approved'},'not-reviewer');
+  await refused('rev',w=>{const r=rec(w,'journals36','jnl-1');r.status='approved';r.lines[0].a='7000'},'edited-on-approval');
+  assert.equal((await attempt('rev',w=>{rec(w,'journals36','jnl-1').status='approved'})).code,200);
+  assert(store.auditRows(5).some(r=>r.action==='journal approved'));
+  await refused('oth',w=>{rec(w,'journals36','jnl-1').date=w0.period+'-01'},'edited-after-approval');
+  assert.equal((await attempt('oth',w=>{rec(w,'journals36','jnl-1').export25={at:'2026-12-21T00:00:00Z',by:O}})).code,200);
+  await refused('oth',w=>{rec(w,'journals36','jnl-1').status='returned'},'exported');
+  await refused('oth',w=>{delete rec(w,'journals36','jnl-1').export25},'exported');
+  await refused('oth',w=>{w.journals36=[]},'deleted-after-approval');
   // Retiring a stale approval is the reviewer's call; reopening a schedule is the preparer's
   await refused('oth',w=>{rec(w,'adjust16','adj-1').status='retired'},'not-reviewer');
   assert.equal((await attempt('rev',w=>{rec(w,'adjust16','adj-1').status='retired'})).code,200);
