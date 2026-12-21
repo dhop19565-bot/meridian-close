@@ -22,12 +22,14 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 ## Next steps
 
-- Flux review (branch feature/flux-review): reviewer sign-off on variance explanations is browser-side. Once the worker PRs (#6, #7, #8) merge, add a worker rule for `gl10.notes[*][0].review` (reviewer ≠ author, reviewer = signed-in person, reviewed notes immutable).
+Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge the D365 importer PR (`feature/d365-gl-import`), then the stacked PRs `feature/d365-gl-ui` and `feature/d365-tb-tieout`, in that order.
-2. Surface the planted-issue checks as monitors: IC receivable vs payable by counterparty, bank statement vs GL, and fixed-asset debits under a capitalisation threshold. Check first what control30/inter18/bank31 already cover.
-3. Move controls onto the worker: authentication, server-side approvals, append-only audit log.
-4. Live read-only D365 OData adapter implementing the same interface (needs a sandbox tenant).
+1. Reconciliation ledger balances from the imported GL (branch `feature/rec-gl-sync`).
+2. Enforce variance sign-off in the worker: `gl10.notes[*][0].review` (reviewer is not the author, reviewer is the signed-in person, reviewed notes cannot change). It is browser-side today.
+3. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`).
+4. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
+5. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
+6. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
 
 ## Open questions
 
