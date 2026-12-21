@@ -1,0 +1,160 @@
+'use strict';
+let entities=['Ancoats Estates','Calder Industrial','Whitworth Park'];
+let team=['Darcy Hopkinson','Maya Patel','Oliver Reed','Sofia Chen','James Lewis'];
+const states=['Not started','In progress','In review','Approved','Blocked','Variance'];
+const codes={1000:'Bank',1100:'Trade receivables',1200:'Prepayments',2100:'Accruals',2500:'Borrowings',4000:'Rental income'};
+const iso=d=>d.toISOString().slice(0,10);
+const londonDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/London'});
+const today=()=>londonDate.format(new Date());
+const nextPeriod=p=>iso(new Date(Date.UTC(+p.slice(0,4),+p.slice(5),1))).slice(0,7);
+const holidays=new Set(('2026-12-25 2026-12-28 2027-01-01 2027-03-26 2027-03-29 2027-05-03 2027-05-31 2027-08-30 2027-12-27 2027-12-28 2028-01-03 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-08-28 2028-12-25 2028-12-26 2029-01-01 2029-03-30 2029-04-02 2029-05-07 2029-05-28 2029-08-27 2029-12-25 2029-12-26').split(' '));
+function deadline(p,n){
+ const d=new Date(nextPeriod(p)+'-01T00:00Z');
+ const move=k=>d.setUTCDate(d.getUTCDate()+k);
+ const off=()=>[0,6].includes(d.getUTCDay())||holidays.has(iso(d));
+ do move(-1);while(off());
+ for(let k=0;k<Math.abs(n);k++){do move(Math.sign(n));while(off())}
+ return iso(d)
+}
+function pennies(v){
+ const s=String(v).trim();
+ if(!/^[+-]?\d{1,11}(\.\d{1,2})?$/.test(s))throw Error('Use signed GBP with up to two decimal places, e.g. -2500.75.');
+ const [p,f='']=s.replace(/^[-+]/,'').split('.');
+ return (s.startsWith('-')?-1:1)*(Number(p)*100+Number(f.padEnd(2,'0')))
+}
+const amount=n=>n==null?'':(n/100).toFixed(2);
+const gbp=n=>n==null?'—':(n/100).toLocaleString('en-GB',{style:'currency',currency:'GBP'});
+const gap=t=>t.code&&t.gl!=null&&t.source!=null?t.gl-t.source:null;
+const findTask=(m,id)=>m.tasks.find(t=>t.id===id);
+const waiting=(m,t)=>t.deps.map(id=>findTask(m,id)).filter(d=>d.phase!==3);
+function taskStatus(m,t){return waiting(m,t).length?4:gap(t)?5:t.phase}
+function note(m,t,by,msg,at=new Date().toISOString()){m.history.unshift({id:t?.id||0,who:by,msg,at})}
+function invalidate(m,t,reason,force=false){
+ if(force||t.phase>=2){
+  t.phase=1;
+  note(m,t,'Meridian','Reopened · '+reason)
+ }
+ for(let child of m.tasks.filter(c=>c.deps.includes(t.id)&&c.phase>=2))invalidate(m,child,'Dependency changed · '+t.name)
+}
+function automate(m){
+ for(const t of m.tasks){
+  if(!t.items26?.some(r=>!r.closed)&&!t.pending9&&!ppPending(t)&&t.auto&&t.code&&t.phase<2&&!t.hold&&gap(t)===0&&t.proof.trim()&&waiting(m,t).length===0){
+   t.phase=2;note(m,t,'Meridian','Submitted automatically · balances agree at '+gbp(t.gl))
+  }
+ }
+}
+function saveEvidence(m,t,who,gl,source,proof,imported=false){
+ if(!imported&&who!==t.owner)throw Error('Only the assigned preparer can change evidence.');
+ if((t.link9||t.map9)&&(source!==t.source||proof!==t.proof))throw Error('Update or disconnect the link in Workpapers first.');
+ if(t.pp&&(source!==t.source||proof!==t.proof))throw Error('Use the prepayments schedule to change this amount.');
+ if(t.activeFile&&(source!==t.source||proof!==t.proof))t.activeFile=null;
+ const diff=[];
+ if(t.code&&gl!==t.gl)diff.push('GL '+gbp(t.gl)+' → '+gbp(gl));
+ if(t.code&&source!==t.source)diff.push('Support '+gbp(t.source)+' → '+gbp(source));
+ if(proof!==t.proof)diff.push('Evidence '+(proof||'removed'));
+ if(!diff.length)return;
+ if(t.phase>=2)invalidate(m,t,'Evidence changed');
+ Object.assign(t,{gl,source,proof});
+ if(!imported){t.hold=false;if(t.phase===0)t.phase=1}
+ note(m,t,who,diff.join(' · '));automate(m)
+}
+function act(m,t,who,action,reason=''){
+ if(t.items26?.some(r=>!r.closed)&&['approve','submit'].includes(action))throw Error('Clear reconciling items before sign-off.');
+ if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');
+ if(ppPending(t)&&['approve','submit'].includes(action))throw Error('Review all scanned invoices before sign-off.');
+ const review=['approve','return'].includes(action);
+ if(who!==(review?t.reviewer:t.owner)||t.owner===t.reviewer)throw Error('Switch to the assigned role to continue.');
+ if(action==='reopen'&&t.phase>=2){
+  if(!reason.trim())throw Error('Give a reason for reopening.');
+  invalidate(m,t,reason);t.hold=true;note(m,t,who,'Reopened · '+reason);return
+ }
+ if(waiting(m,t).length)throw Error('Complete all dependencies first.');
+ if(review&&t.phase===2){
+  if(action==='return'){
+   if(!reason.trim())throw Error('Tell the preparer what to change.');
+   t.phase=1;t.hold=true;note(m,t,who,'Changes requested · '+reason)
+  }else{
+   if(!t.proof.trim()||t.code&&gap(t)!==0)throw Error('Check the supporting evidence.');
+   t.phase=3;t.escalation=null;note(m,t,who,'Approved');automate(m)
+  }
+ }else if(action==='start'&&t.phase===0){t.phase=1;note(m,t,who,'Started')}
+ else if(action==='submit'&&t.phase<2){
+  if(!t.proof.trim())throw Error('Add a workpaper reference or preparation note.');
+  if(t.code&&gap(t)!==0)throw Error('Both balances must agree to the penny.');
+  t.phase=2;t.hold=false;note(m,t,who,'Submitted for review')
+ }else throw Error('This action is unavailable.')
+}
+function configure(m,who,fields,id=0){
+ const t=id?findTask(m,id):null;
+ if(t&&(t.pp||t.items26?.length||t.files?.length||t.link9||t.versions9?.length)&&(t.entity!==fields.entity||t.code!==fields.code))throw Error('Linked files must remain with the original company and account.');
+ if(t&&t.phase>=2)throw Error('Reopen this task before editing.');
+ if(!fields.name.trim()||fields.owner===fields.reviewer)throw Error('Enter a task name and choose a separate reviewer.');
+ const seen=new Set();const reaches=d=>{if(d===id)return true;if(seen.has(d))return false;seen.add(d);return findTask(m,d).deps.some(reaches)};
+ if(fields.deps.some(reaches))throw Error('A dependency would create a circular workflow.');
+ if(fields.code&&m.tasks.some(x=>x.id!==id&&x.code===fields.code&&x.entity===fields.entity))throw Error('That account already has a reconciliation for this company.');
+ if(t&&(t.entity!==fields.entity||t.code!==fields.code))Object.assign(t,{source:null,gl:null,proof:'',phase:0,hold:false,mapping:null,escalation:null});
+ const row=Object.assign(t||{id:Math.max(0,...m.tasks.map(t=>t.id))+1,phase:0,gl:null,source:null,proof:'',hold:false},fields);
+ if(!t)m.tasks.push(row);
+ note(m,row,who,(t?'Updated':'Created')+' · '+row.name+' · '+team[row.owner]+' / '+team[row.reviewer]+' · '+row.due);
+ automate(m);return row
+}
+function roll(m,p){
+ return {tasks:m.tasks.filter(t=>!t.autoGenerated).map(t=>rolledEvidence({...t,escalation:null,phase:0,hold:false,gl:null,source:null,proof:'',deps:t.deps.filter(k=>!findTask(m,k)?.autoGenerated),due:deadline(p,t.bd)},p)),history:[]}
+}
+function demo(){
+ const m={tasks:[],history:[]};
+ const template=[
+ ['Bank reconciliation',1000,0,1,0,[],'Agree the closing bank statement to the cash ledger. Investigate any unmatched payments.'],
+ ['Review aged debtors',1100,2,0,-8,[],'Tie the receivables ageing report to the ledger. Explain overdue tenant balances.'],
+ ['Check rental income cut-off',4000,1,3,1,[],'Compare rent recognised with the lease schedule and check rent-free periods.'],
+ ['Post insurance prepayments',1200,0,1,-9,[],'Agree unexpired cover to the prepayment schedule after posting the monthly release.'],
+ ['Update borrowings schedule',2500,3,4,1,[],'Tie outstanding principal to lender statements. Use a negative amount for liabilities.'],
+ ['Accrue loan interest',0,0,4,2,[4],'Recalculate interest using facility rates and drawdowns. Record the journal number.'],
+ ['Post derivative valuations',0,3,4,2,[],'Reconcile Chatham valuations and record the movement journal reference.'],
+ ['Review service charge accruals',2100,1,0,2,[],'Check unbilled costs against the signed accrual schedule. Include reversing entries.'],
+ ['Explain NOI variances',0,2,0,3,[2,3,7],'Explain material budget variances by property and tenant.'],
+ ['Sign off entity reporting pack',0,0,4,4,[0,1,5,6,8],'Check the trial balance, resolve review points and attach the final reporting pack reference.']
+ ];
+ const stage=[[1,2,1,3,3,1,0,2,0,0],[3,3,3,3,2,0,1,3,2,0],[2,3,3,2,3,3,1,1,0,0]];
+ entities.forEach((_,e)=>template.forEach(([name,code,owner,reviewer,bd,deps,desc],i)=>{
+  const id=e*10+i+1,phase=stage[e][i];
+  const gl=code?[18425000,7800000,-45120000,1875000,-1250000000,0,0,-3235000][i]*(e+1):null;
+  const source=id===1?18400000:id===28?-9650000:phase>=2?gl:null;
+  const proof=phase>=2||source!=null?(i===0?'Bank statement':'Workpaper')+' · DEC26-'+(code||'JE')+'-'+id:'';
+  const t={id,name,prepMins:[30,45,60,30,60,45,50,60,90,45][i],reviewMins:i===9?30:15,code,entity:e,owner,reviewer,bd,deps:deps.map(x=>x+e*10+1),desc,gl,source,proof,phase,auto:!!code,hold:false,due:deadline('2026-12',bd)};
+  m.tasks.push(t);
+  if(phase)note(m,t,owner,proof?'Evidence added · '+proof:'Started','2026-12-15T09:10:00Z');
+ }));
+ for(const t of m.tasks.filter(t=>t.phase>=2))note(m,t,t.code?'Meridian':t.owner,t.code?'Submitted automatically · balances agree':'Submitted for review','2026-12-15T12:30:00Z');
+ for(const t of m.tasks.filter(t=>t.phase===3))note(m,t,t.reviewer,'Approved','2026-12-15T16:20:00Z');
+ note(m,m.tasks[0],0,'Check the £250 payment against the statement before submitting.','2026-12-21T08:30:00Z');
+ return {period:'2026-12',actor:0,months:{'2026-12':m}}
+}
+function parseCsv(text){
+ const rows=[];let row=[],field='',q=false;
+ text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n')+'\n';
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){if(q&&text[i+1]==='"'){field+='"';i++}else q=!q}
+  else if(!q&&[',','\n'].includes(c)){row.push(field.trim());field='';if(c==='\n'){if(row.some(Boolean))rows.push(row);row=[]}}
+  else field+=c
+ }
+ if(q)throw Error('Unclosed quotation in CSV.');
+ return rows
+}
+function stageTB(m,p,text,name){
+ const [h,...rows]=parseCsv(text);
+ if(!h||h[0]!=='Account'||new Set(h).size!==h.length)throw Error('Expected Account followed by unique company names.');
+ const period=name.match(/Group-TB-(\d{4}-\d{2})/i)?.[1];
+ if(period&&period!==p)throw Error('File is for '+period+'. Select the matching month.');
+ const columns=entities.map(e=>h.indexOf(e));
+ const map=new Map();
+ for(const row of rows){
+  const code=Number(row[0].split(/\s+/)[0]);
+  if(!Number.isInteger(code)||code<=0||map.has(code)||row.length!==h.length)throw Error('Check the source for missing columns or duplicate or invalid account numbers.');
+  map.set(code,row)
+ }
+ const data=m.tasks.filter(t=>t.code&&map.has(t.code)&&columns[t.entity]>0&&map.get(t.code)[columns[t.entity]]!=='').map(t=>[t,pennies(map.get(t.code)[columns[t.entity]])]);
+ if(!data.length)throw Error('No matching accounts and companies. Use the Group TB format shown.');
+ return data
+}

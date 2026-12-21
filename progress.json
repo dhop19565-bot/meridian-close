@@ -1,0 +1,1307 @@
+{
+  "events": [
+    {
+      "at": "2026-12-21 17:18:34",
+      "version": 9,
+      "note": "V9 workpapers shipped in source. Added range validation, multi-sheet signs, evidence history, app approvals, automatic reopening, rollover, original files and Excel reconciliation exports.",
+      "changed": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "Start_Meridian.command",
+        "VERSION",
+        "build.py",
+        "config.example.json",
+        "dist/agent7.js",
+        "dist/app.js",
+        "dist/apps8.js",
+        "dist/bridge.js",
+        "dist/builder8.js",
+        "dist/canvas.js",
+        "dist/composer.js",
+        "dist/engine.js",
+        "dist/evidence9.js",
+        "dist/excel.js",
+        "dist/flow.js",
+        "dist/home7.js",
+        "dist/index.html",
+        "dist/model.js",
+        "dist/natural.js",
+        "dist/planning.js",
+        "dist/prepay-ui.js",
+        "dist/prepay.js",
+        "dist/register.js",
+        "dist/reviews.js",
+        "dist/schema8.js",
+        "dist/studio.js",
+        "dist/style.css",
+        "dist/views.js",
+        "dist/workpapers9.js",
+        "handoff.py",
+        "sample-expenses.csv",
+        "test-excel.cjs",
+        "test-v3.cjs",
+        "test-v4.cjs",
+        "test-v5.cjs",
+        "test-v6.cjs",
+        "test-v7.cjs",
+        "test-v8.cjs",
+        "test-v9.cjs",
+        "test.cjs",
+        "vendor/PDFJS-LICENSE.txt",
+        "vendor/pdf.min.mjs",
+        "vendor/pdf.worker.min.mjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:18:34",
+      "version": 9,
+      "note": "Added shared Claude Code and Codex instructions, release numbering, stale edit detection, source checkpoints and isolated test runs.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:18:34",
+      "version": 9,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:18:35",
+      "version": 9,
+      "note": "V9 passed all 9 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:19:02",
+      "version": 9,
+      "note": "Recovery rehearsal passed in a disposable copy. Detected edits after checkpoint, captured an intentional test failure, restored its source ZIP and verified the next version build. No V10 features have shipped.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:19:02",
+      "version": 9,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:19:03",
+      "version": 9,
+      "note": "V9 passed all 9 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:24:23",
+      "version": 10,
+      "note": "Started · V10 ledger ingestion and workbook refresh. V11 GL analysis. V12 investigations and trial balance checks.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:27:36",
+      "version": 10,
+      "note": "Mapped GL import and refresh of user-selected Excel files implemented with company month replacement preview and duplicate protection.",
+      "changed": [
+        "dist/app.js",
+        "dist/home7.js",
+        "dist/index.html",
+        "dist/ledger-ui10.js",
+        "dist/ledger10.js",
+        "dist/style.css",
+        "test-v10.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:27:36",
+      "version": 10,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:27:37",
+      "version": 10,
+      "note": "Interrupted or failed during test-v10.cjs",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:27:41",
+      "version": 10,
+      "note": "Verification started",
+      "changed": [
+        "test-v10.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:27:42",
+      "version": 10,
+      "note": "V10 passed all 10 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:27:50",
+      "version": 11,
+      "note": "Started · Analyse ledger movements, exceptions and source vouchers by company, month and user.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:30:25",
+      "version": 11,
+      "note": "Added GL movements, posting user and journal drill-downs, search, CSV and six checks.",
+      "changed": [
+        "dist/analysis11.js",
+        "dist/app.js",
+        "dist/index.html",
+        "dist/style.css",
+        "test-v11.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:30:25",
+      "version": 11,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:30:26",
+      "version": 11,
+      "note": "V11 passed all 11 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:30:39",
+      "version": 12,
+      "note": "Started · Complete the GL workflow with assigned investigations, evidence and review, opening-to-close reconciliation and Excel exports.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:32:12",
+      "version": 12,
+      "note": "Linked vouchers to investigation tasks, controlled replacements, opening to closing TB checks and a two-sheet Excel report.",
+      "changed": [
+        "dist/app.js",
+        "dist/index.html",
+        "dist/investigate12.js",
+        "dist/ledger-ui10.js",
+        "dist/ledger10.js",
+        "test-v12.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:32:12",
+      "version": 12,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:32:13",
+      "version": 12,
+      "note": "V12 passed all 12 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:33:02",
+      "version": 12,
+      "note": "V12 GL assignment, source revisions and trial balance checks verified. Added preflight for rejected large imports before changing sign-offs.",
+      "changed": [
+        "dist/ledger-ui10.js"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:33:02",
+      "version": 12,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:33:03",
+      "version": 12,
+      "note": "V12 passed all 12 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:33:03",
+      "version": 13,
+      "note": "Started · Add explainable monthly variance notes with source vouchers and reusable GL column mapping to the cumulative product.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:34:17",
+      "version": 13,
+      "note": "Implemented deterministic variance narratives, voucher drivers, materiality, change-sensitive notes and field layout reuse.",
+      "changed": [
+        "dist/analysis11.js",
+        "dist/index.html",
+        "dist/investigate12.js",
+        "dist/ledger-ui10.js",
+        "dist/ledger10.js",
+        "dist/variance13.js",
+        "test-v13.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:34:17",
+      "version": 13,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:34:18",
+      "version": 13,
+      "note": "V13 passed all 13 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:35:04",
+      "version": 13,
+      "note": "Verification started",
+      "changed": [
+        "dist/app.js",
+        "dist/ledger-ui10.js",
+        "dist/ledger10.js",
+        "test-v13.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:35:05",
+      "version": 13,
+      "note": "V13 passed all 13 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:36:15",
+      "version": 13,
+      "note": "Cumulative V10–13 with code-to-company mapping, thresholded commentary, XLSX and CSV reporting, source-linked cases, import safeguards, documentation and sample data. Added XML and control total checks.",
+      "changed": [
+        "CLAUDE.md",
+        "README.md",
+        "dist/app.js",
+        "test-v13.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:36:15",
+      "version": 13,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:36:16",
+      "version": 13,
+      "note": "V13 passed all 13 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:52:29",
+      "version": 14,
+      "note": "Started · Build through V16. Monitor mapped workbooks, answer GL questions and identify adjustments for review.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:53:43",
+      "version": 14,
+      "note": "Browser folder checks for mapped workbooks with manual confirmation.",
+      "changed": [
+        "dist/app.js",
+        "dist/index.html",
+        "dist/style.css",
+        "dist/watch14.js",
+        "dist/workpapers9.js",
+        "test-v14.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:53:43",
+      "version": 14,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:53:44",
+      "version": 14,
+      "note": "V14 passed all 14 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:53:44",
+      "version": 15,
+      "note": "Started · V15 local natural-language GL questions with traceable answers.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:54:19",
+      "version": 15,
+      "note": "Local GL questions answered from filtered postings and month comparisons.",
+      "changed": [
+        "dist/analysis11.js",
+        "dist/app.js",
+        "dist/desk15.js",
+        "dist/index.html",
+        "test-v15.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:54:19",
+      "version": 15,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:54:20",
+      "version": 15,
+      "note": "V15 passed all 15 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:54:20",
+      "version": 16,
+      "note": "Started · V16 adjustment review for recurring costs, prepayments and missing accruals.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:57:32",
+      "version": 16,
+      "note": "Proposals from three months of GL, invoice dates, local text and optional worker extraction.",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/app.js",
+        "dist/home7.js",
+        "dist/index.html",
+        "dist/prepay.js",
+        "dist/register.js",
+        "dist/style.css",
+        "test-v16.cjs",
+        "test-v3.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:57:32",
+      "version": 16,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:57:33",
+      "version": 16,
+      "note": "V16 passed all 16 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:57:33",
+      "version": 17,
+      "note": "Started · V17 separate journal review, evidence, schedules and controlled exports.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:58:22",
+      "version": 17,
+      "note": "Separate approval updates the prepayment schedule and unlocks balanced exports, accrual reversals and stale-source guards.",
+      "changed": [
+        "dist/index.html",
+        "dist/journal17.js",
+        "test-v17.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:58:22",
+      "version": 17,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:58:23",
+      "version": 17,
+      "note": "V17 passed all 17 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:58:24",
+      "version": 18,
+      "note": "Started · V18 match intercompany balances across companies and route exceptions.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:58:54",
+      "version": 18,
+      "note": "Intercompany reference and account matching with exceptions, drill-down and CSV.",
+      "changed": [
+        "dist/index.html",
+        "dist/inter18.js",
+        "test-v18.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:58:54",
+      "version": 18,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:58:56",
+      "version": 18,
+      "note": "V18 passed all 18 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:58:56",
+      "version": 19,
+      "note": "Started · V19 monthly management statements, evidence-based commentary and spreadsheet pack.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:59:38",
+      "version": 19,
+      "note": "Management P&L and unposted adjustment scenario, driver commentary and export.",
+      "changed": [
+        "dist/index.html",
+        "dist/report19.js",
+        "test-v19.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 17:59:39",
+      "version": 19,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:59:40",
+      "version": 19,
+      "note": "V19 passed all 19 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 17:59:41",
+      "version": 20,
+      "note": "Started · V20 local client isolation controls and permissions readiness.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:00:38",
+      "version": 20,
+      "note": "Optional loopback worker logins, filtered workspace state, editor and viewer writes tested. Demo roles remain simulated.",
+      "changed": [
+        "dist/access20.js",
+        "dist/app.js",
+        "dist/index.html",
+        "dist/register.js",
+        "test-v20.cjs",
+        "test-v3.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:00:38",
+      "version": 20,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:00:40",
+      "version": 20,
+      "note": "V20 passed all 20 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:00:40",
+      "version": 21,
+      "note": "Started · V21 add read-only Dynamics GL refresh using the existing connector and preview.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:01:24",
+      "version": 21,
+      "note": "Manual read-only Dynamics GL refresh with workspace and period scope tested against mocks.",
+      "changed": [
+        "dist/index.html",
+        "dist/ledger-ui10.js",
+        "dist/sync21.js",
+        "test-v21.cjs",
+        "test-v3.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:01:24",
+      "version": 21,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:01:26",
+      "version": 21,
+      "note": "V21 passed all 21 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:01:26",
+      "version": 22,
+      "note": "Started · V22 eliminate exact intercompany matches and produce group activity.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:02:04",
+      "version": 22,
+      "note": "Mapped GBP group activity and explicit, revision-sensitive eliminations on balanced extracts.",
+      "changed": [
+        "dist/group22.js",
+        "dist/index.html",
+        "test-v22.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:02:04",
+      "version": 22,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:02:06",
+      "version": 22,
+      "note": "V22 passed all 22 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:02:06",
+      "version": 23,
+      "note": "Started · V23 add 13-week cash forecasts, assumptions and downside scenarios.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:02:59",
+      "version": 23,
+      "note": "13-week cash planning with opening controls, dated recurrences, downside and export.",
+      "changed": [
+        "dist/cash23.js",
+        "dist/index.html",
+        "test-v23.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:02:59",
+      "version": 23,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:03:01",
+      "version": 23,
+      "note": "V23 passed all 23 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:03:01",
+      "version": 24,
+      "note": "Started · V24 internal close pack with scoped files and readiness checks. No external portal.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:04:27",
+      "version": 24,
+      "note": "Internal close review package including status, reconciliation workpapers, financial reports, journal decisions, controlled originals and scoped ZIP checks.",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/app.js",
+        "dist/index.html",
+        "dist/investigate12.js",
+        "dist/pack24.js",
+        "dist/prepay.js",
+        "dist/register.js",
+        "dist/style.css",
+        "test-v24.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:04:27",
+      "version": 24,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:04:29",
+      "version": 24,
+      "note": "Interrupted or failed during test-v24.cjs",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:04:43",
+      "version": 24,
+      "note": "Verification started",
+      "changed": [
+        "dist/investigate12.js"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:04:45",
+      "version": 24,
+      "note": "V24 passed all 24 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:05:46",
+      "version": 24,
+      "note": "Verification started",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/home7.js",
+        "dist/journal17.js",
+        "dist/pack24.js",
+        "dist/prepay-ui.js",
+        "dist/style.css"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:05:47",
+      "version": 24,
+      "note": "Interrupted or failed during test-v16.cjs",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:05:55",
+      "version": 24,
+      "note": "Verification started",
+      "changed": [
+        "dist/adjust16.js"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:05:57",
+      "version": 24,
+      "note": "V24 passed all 24 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:07:20",
+      "version": 24,
+      "note": "V14–24 complete as one cumulative local prototype. Revised schedule allocations, stale handling, optional access restrictions, sample workflow and pack scope. Fixed pack export before GL navigation. Developer instructions and operator guide updated.",
+      "changed": [
+        "CLAUDE.md",
+        "README.md"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:07:20",
+      "version": 24,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:07:22",
+      "version": 24,
+      "note": "V24 passed all 24 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:10:18",
+      "version": 25,
+      "note": "Started · Build cumulative releases V25–V35. Start with adjustment posting verification and duplicate export controls.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:11:00",
+      "version": 25,
+      "note": "Posted GL matching, reversal verification, repeat export controls and review trace.",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/index.html",
+        "dist/journal17.js",
+        "dist/ledger10.js",
+        "dist/pack24.js",
+        "dist/posting25.js",
+        "test-v25.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:11:00",
+      "version": 25,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:11:02",
+      "version": 25,
+      "note": "V25 passed all 25 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:11:02",
+      "version": 26,
+      "note": "Started · V26 balance sheet substantiation and ageing of reconciling items.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:12:24",
+      "version": 26,
+      "note": "Open-item ageing, explanations, monthly carry and sign-off gates.",
+      "changed": [
+        "dist/app.js",
+        "dist/index.html",
+        "dist/model.js",
+        "dist/pack24.js",
+        "dist/prepay.js",
+        "dist/support26.js",
+        "test-v26.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:12:24",
+      "version": 26,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:12:26",
+      "version": 26,
+      "note": "V26 passed all 26 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:12:26",
+      "version": 27,
+      "note": "Started · V27 reusable contracts, lease schedules, subscription and usage billing with revenue bridge.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:13:41",
+      "version": 27,
+      "note": "Contracts, tiered subscriptions, straight-line service income and draft invoices with reviewer separation.",
+      "changed": [
+        "dist/index.html",
+        "dist/register27.js",
+        "dist/style.css",
+        "test-v27.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:13:41",
+      "version": 27,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:13:43",
+      "version": 27,
+      "note": "V27 passed all 27 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:13:44",
+      "version": 28,
+      "note": "Started · V28 property, fixed assets, straight line depreciation and disposal waterfall.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:14:06",
+      "version": 28,
+      "note": "Cost register, acquisition components, monthly depreciation and disposal calculation.",
+      "changed": [
+        "dist/index.html",
+        "dist/property28.js",
+        "test-v28.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:14:06",
+      "version": 28,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:14:09",
+      "version": 28,
+      "note": "V28 passed all 28 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:14:09",
+      "version": 29,
+      "note": "Started · V29 interest schedules and derivative movements with reviewer controls.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:16:33",
+      "version": 29,
+      "note": "Interest day counts and derivative changes with separate review.",
+      "changed": [
+        "dist/debt29.js",
+        "dist/index.html",
+        "test-v29.cjs",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:16:33",
+      "version": 29,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:16:35",
+      "version": 29,
+      "note": "V29 passed all 29 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:16:35",
+      "version": 30,
+      "note": "Started · V30 controller priorities and custom transaction monitors.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:17:59",
+      "version": 30,
+      "note": "Grouped desk, monitor rules and optional AI priority ranking with aggregate counts only.",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/app.js",
+        "dist/control30.js",
+        "dist/index.html",
+        "dist/pack24.js",
+        "dist/style.css",
+        "test-v3.cjs",
+        "test-v30.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:17:59",
+      "version": 30,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:18:01",
+      "version": 30,
+      "note": "V30 passed all 30 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:18:02",
+      "version": 31,
+      "note": "Started · V31 cash matching from statements and ledger.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:19:14",
+      "version": 31,
+      "note": "Statement staging with exact and selected group matches, GL revision invalidation and draft cash entries.",
+      "changed": [
+        "dist/bank31.js",
+        "dist/index.html",
+        "test-v3.cjs",
+        "test-v31.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:19:14",
+      "version": 31,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:19:16",
+      "version": 31,
+      "note": "V31 passed all 31 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:19:17",
+      "version": 32,
+      "note": "Started · V32 intercompany movements, split matches and missing side drafts.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:20:06",
+      "version": 32,
+      "note": "Pair openings, split reciprocal matching, timing diagnostics and missing side draft exports.",
+      "changed": [
+        "dist/group22.js",
+        "dist/index.html",
+        "dist/inter18.js",
+        "dist/matrix32.js",
+        "test-v3.cjs",
+        "test-v32.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:20:06",
+      "version": 32,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:20:09",
+      "version": 32,
+      "note": "V32 passed all 32 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:20:09",
+      "version": 33,
+      "note": "Started · V33 saved dimensional reports, budget comparison and arithmetic KPIs.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:21:15",
+      "version": 33,
+      "note": "Saved signed GL reports, budgets and formula ratios with dimensions and workbook drill-through.",
+      "changed": [
+        "dist/index.html",
+        "dist/ledger10.js",
+        "dist/reports33.js",
+        "test-v3.cjs",
+        "test-v33.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:21:15",
+      "version": 33,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:21:18",
+      "version": 33,
+      "note": "V33 passed all 33 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:21:18",
+      "version": 34,
+      "note": "Started · V34 reusable client onboarding and worker recovery snapshots.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:22:13",
+      "version": 34,
+      "note": "New workspace wizard, template copying, last ten worker states with verified restore into a new directory.",
+      "changed": [
+        "dist/index.html",
+        "dist/setup34.js",
+        "test-v3.cjs",
+        "test-v34.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:22:13",
+      "version": 34,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:22:16",
+      "version": 34,
+      "note": "V34 passed all 34 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:22:16",
+      "version": 35,
+      "note": "Started · V35 complete release integration, leases, payables and Numeric coverage review.",
+      "changed": [
+        "VERSION"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:24:49",
+      "version": 35,
+      "note": "Integrated term leases, bill payments, allocations, local read-only MCP, coverage map and close pack.",
+      "changed": [
+        "dist/control30.js",
+        "dist/coverage35.js",
+        "dist/index.html",
+        "dist/pack24.js",
+        "dist/register27.js",
+        "dist/schedules35.js",
+        "dist/style.css",
+        "test-v3.cjs",
+        "test-v35.cjs",
+        "test.cjs",
+        "worker.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:24:49",
+      "version": 35,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:24:51",
+      "version": 35,
+      "note": "Interrupted or failed during test-v35.cjs",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:26:47",
+      "version": 35,
+      "note": "Fixed schedule previews. Added event intake, contract comparisons and owner queue.",
+      "changed": [
+        "dist/index.html",
+        "dist/register27.js",
+        "dist/usage35.js",
+        "test-v3.cjs",
+        "test.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:26:47",
+      "version": 35,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:26:50",
+      "version": 35,
+      "note": "V35 passed all 35 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:27:06",
+      "version": 35,
+      "note": "Verification started",
+      "changed": [
+        "dist/adjust16.js",
+        "dist/control30.js",
+        "dist/coverage35.js",
+        "dist/home7.js",
+        "dist/journal17.js",
+        "dist/pack24.js",
+        "test-v35.cjs"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:27:09",
+      "version": 35,
+      "note": "V35 passed all 35 automated suites.",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:28:22",
+      "version": 35,
+      "note": "V35 cumulative release. Finance desk, scheduled registers, posting, bank and IC checks, usage intake, reporting, onboarding, recovery and read-only MCP. README and Claude Code guidance updated.",
+      "changed": [
+        "CLAUDE.md",
+        "README.md",
+        "dist/control30.js",
+        "dist/pack24.js",
+        "dist/schedules35.js",
+        "dist/usage35.js"
+      ]
+    },
+    {
+      "at": "2026-12-21 18:28:22",
+      "version": 35,
+      "note": "Verification started",
+      "changed": []
+    },
+    {
+      "at": "2026-12-21 18:28:25",
+      "version": 35,
+      "note": "V35 passed all 35 automated suites.",
+      "changed": []
+    }
+  ],
+  "goal": "V35 complete release integration, leases, payables and Numeric coverage review.",
+  "next": "V36 add isolated balanced journal sandbox and test-v36.cjs for posting, duplicate IDs, roles, locked periods, reversals and trial balance. Keep Numeric product map current. No automatic external posting or auditor portal.",
+  "blocker": "Local prototype with simulated accounting roles. No production isolation or full ERP. Browser, native Excel, live Dynamics, OpenAI and Claude clients untested. MCP tested over local stdio. GBP only. See Product map for partial capabilities and gaps. Use fictional data.",
+  "updated": "2026-12-21 18:28:25",
+  "version": 35,
+  "files": {
+    "AGENTS.md": "26a994abf484feed0f9b00569a9ce5cc1abdcaf53877933f6048256b013d99bb",
+    "CLAUDE.md": "ab13004352c4d4564f93bfa018714520a8a398f2b35c3702f715133ae9930d7e",
+    "README.md": "fbe0fc3fe3ab482467e04058956e43714370fbece64aad1804047cc2e464ce3d",
+    "Start_Meridian.command": "6ea8b03ffdfcefca9dc968dacdff49b73fbe02d6799fc3602e8ee0cd20d13d61",
+    "VERSION": "90d7ec0f0acef104d8b6252794295f661a0149634868d02a1ae0c358099638f5",
+    "build.py": "f622001659d4b9c71beb995d9bcf42584cdd7c5fd6e84af7e4ae2ee352a6793c",
+    "config.example.json": "03772fa144e4651cf012bb6354b540f44e08148a07ba8ae71eb8364008013269",
+    "dist/access20.js": "413aad5c2114107b323358b67188ce1bc0de61f49a9fd7dca45a36929ac00c43",
+    "dist/adjust16.js": "11e33366b0616c4a931af010ea015e9196579d6b54a8ae03af705dd735155975",
+    "dist/agent7.js": "8fc31d0fb2dc3697a218149afe9898842e37817f245482f964be9e5b836670a1",
+    "dist/analysis11.js": "bc17fb8f472333b7838d203970416917516e80ce50411d8032a04a39820a781a",
+    "dist/app.js": "c2313799dd65850804fcd5540a178c7bf2b90181543a6212cd9e0198de49368e",
+    "dist/apps8.js": "0fe62c5e22d7c34684e098e54d1804e127d8fc77200dced325539436d9b3e354",
+    "dist/bank31.js": "23e5d907b101a181b85461c3cc866e70591dd41b0eeb831b5b6d4cce68aefa3e",
+    "dist/bridge.js": "36b31a88573f9942bd537258278ebb629b328c8e35319f55ee8043a0f6a40f2e",
+    "dist/builder8.js": "bbb282d063992de332e6400af884c95aa494566e83526d0adf12f91014e7a979",
+    "dist/canvas.js": "0e4858577339e23e452d55bd4ee56e9e7b53ce2dd05341cde0c802cd93821767",
+    "dist/cash23.js": "3b7a73564ec416a495614fad952f94ddd9c3f58ef0ddf022e79061e96dc80b4d",
+    "dist/composer.js": "69b874cc69628e078513a880ed4c5457d5ac99a7cf9025474c92041f9b8c5a82",
+    "dist/control30.js": "a9746fa48f2427375b51af1470715d7ad94719fbde944431af4347ab279fb97a",
+    "dist/coverage35.js": "a022ad3e848539278082acd28a6928fd54292efc3ccff3c98a8fdb07b992d1f7",
+    "dist/debt29.js": "acc3986933466cf3fcb4e4483aff6b8f31b7c4432c952d162967938b0e53eab3",
+    "dist/desk15.js": "3cf78a93438be4a30e6733222c7bcdbe66b9f68bcb6d480548707563036e1224",
+    "dist/engine.js": "75c50e870c5cfbcb268ec5d9b3a36fdd58acf47a9d3bf1f2e0345e4f1506e1ab",
+    "dist/evidence9.js": "66bb8c90bb7f667172aebb0e9b0b68ba1d3b3b26c85b46a156e1ef7b3d656919",
+    "dist/excel.js": "35743d41e81cfef2b4baea2bfb97cc15486376720fdb210418da241ef7c5434a",
+    "dist/flow.js": "c92465f35690119446ed0e44222408eb04a7278eca9f9f90586abb3ee2a04d3c",
+    "dist/group22.js": "5f0c33e5143b6007f9bc057a670cf8de3b11e95197c0392723b6e48dc77f8aa7",
+    "dist/home7.js": "f2f9dc47da2c5b625ef01a9bbf32e69a6f73cdd8ceeecf14b50d9cdb81d3a0c4",
+    "dist/index.html": "fa222e2606bb4b7a10a508360fad70eb94d0035f145d27d377cd5f1311c79653",
+    "dist/inter18.js": "e94f6c06c4005975bffd47c3fe35b2415d616c914cb19669f13caac39839d114",
+    "dist/investigate12.js": "5c8aa7ef683a5a2dc787c8079ed0af2f512606a21a458096908c6d9cd386486a",
+    "dist/journal17.js": "35df32cd7142e79806c2a80f3eec7bb6e75f4efdbcee2f92645e4bc25c0896cf",
+    "dist/ledger-ui10.js": "563ea17e0bdbf817aad7dcbcc7497e080aedbe377f0a51b923ffd223249057a7",
+    "dist/ledger10.js": "0c5186dfb3a3cf7da701edfbe6c814d722af4ebcc60f7b5150932830441f72e6",
+    "dist/matrix32.js": "0fef207b88722fd9ead724bc55c5bf424e62c970a63dd8b854dd20869bc24ea5",
+    "dist/model.js": "a48857606c5924341ffe161794c41afe7501c664843b1f7d70390ec1d939a1fe",
+    "dist/natural.js": "c47b3a85c07f7cb6034326a85996e1444994032fd4132d83b3cbe049168a693d",
+    "dist/pack24.js": "dbf59d3b48510ddff7cf4ede8743c609c7ca9e0a741fa4d73468bb4f37ec0f93",
+    "dist/planning.js": "ffb0b8b287d0eef69d452b425464d5b66ec08513f38d7e365e81e624247d15a9",
+    "dist/posting25.js": "bba0465b8171df0f46381806b7e293cdb1c3dfc649a78051d043213187322965",
+    "dist/prepay-ui.js": "b2b366dcc6574e3549a947a98a28a15a1ec95495709431fe632c355ff901d15c",
+    "dist/prepay.js": "290166c3cbfcfa5eafaec8b6c5fa1a202e524ada1bb2af2cbdba7a5d6bfbe896",
+    "dist/property28.js": "a9a71eba4eb01db03d38e23a7ee148f2729e6507c0b7b20318b666114e28993e",
+    "dist/register.js": "2772804cb7672094e2b35ba0e48cc5f3ab57957881fd4e8cd3660e0130925bd3",
+    "dist/register27.js": "6ffe52f8d86e40be0ae4f2908a35a50e60ab9de2bd1ccbb378b480fb7d6813ce",
+    "dist/report19.js": "e7a90ff13add44021ba2fede203bae004bf5c55353691e4be02c4d9f967f56e8",
+    "dist/reports33.js": "a535a9444c1d42d712af716ee7d2d701d49f3022e41a87bb37c4116a607a9713",
+    "dist/reviews.js": "003af37a16b92345d6b68ae74412b3347b1b1c0c6e90bdbc1803fcb67d370431",
+    "dist/schedules35.js": "bb5ab096d8f488808f41f25dcb8cf1aa86a08e09ff68fce248d4b8df4472cbe9",
+    "dist/schema8.js": "d8deaa48b02d87087fd41259732bb7fd275780caede1ea4b6fa6b094a35e18fc",
+    "dist/setup34.js": "700b9d938858b734a19b7b677b8d3e226726ed3a1be51aee84b54ad5a24e5e56",
+    "dist/studio.js": "939c3db02798915d5f8eccbff4e76c160b7cccfa57b06c1e6ebb8f06d87caf40",
+    "dist/style.css": "200436320fb9bb7040e3ef6ec4cd1a911e2014724d7ca67e62d6b502525045bd",
+    "dist/support26.js": "f1ae4a76742412d411ad4f038adbf2edcde50be2deeeec40a4a2c1fa7ceb1492",
+    "dist/sync21.js": "a4b006d343f777a6d202842e35e387bd368ebbeb63d5ef83dea061a7d309d60f",
+    "dist/usage35.js": "98ae6c1109768a03d643cb5be3be3063a1d37fea47d03f31186a608045241487",
+    "dist/variance13.js": "419abf830e15616b913635e5502361807804fff9f6c9db3fa3d3507f6588138e",
+    "dist/views.js": "2dbc313918638f2cfde62e55dce47fff6a65eb831501e2f0b4da83ce34c5ec24",
+    "dist/watch14.js": "9a77426a5d4458aa4233a80671371523c4752cd8da14a80a9f743284237bb5f5",
+    "dist/workpapers9.js": "b3f957e6b1e705e6a07dbb7059ec3529ef27d81374a2d2965a1ffa3b91b7074c",
+    "handoff.py": "6132256b9f0748db5712576d6b25bf9bffb8c6bf2353b8aa4dc65255d837f971",
+    "sample-expenses.csv": "a3d55f78938c544bc8850854608a0f72a80e16fbe8f4d8624d2ff3afc17d8ba2",
+    "test-excel.cjs": "53847d39380186eb9216e52a95028ff839659e9199ef913895fb9a4a13fce1f4",
+    "test-v10.cjs": "c18dc3d35aefeb414b16a0eba683d5729505abb3f16926fdc5ea9bed623cf736",
+    "test-v11.cjs": "76b6bc54839cc4b4515f5d1e7fa1b43cd3a2964c8267cfef151ff8cf9d361261",
+    "test-v12.cjs": "bd45fe51fa0009344c9de24515d0870a9cfbdf8e94af5f6f54e4b58a7f1dfc4a",
+    "test-v13.cjs": "9f346470e5698ca3f4747fcd2fc87e2e6e7bcb2765b20535796372002ff11804",
+    "test-v14.cjs": "b25b8d59a765482bd5b75faaafed906cc90dfabf7d12bb4b22e7f965ae674f90",
+    "test-v15.cjs": "f7c57c7bc0ec43a4ce25f74117e4f88962921ded19a8a4ce6315664d39953463",
+    "test-v16.cjs": "c1f44af760e701762cb73dcb65d34732570887305b4e71e5238a1e43f3a84a80",
+    "test-v17.cjs": "bcc8de85d86b20501dd882bb83b3afb64d01a9493c3f6b75e926ca4a69a0dbf2",
+    "test-v18.cjs": "45da8cff7e720e28bf88db23c2cebe53d111a168e583e038baf34277364b0978",
+    "test-v19.cjs": "39c4ecb1095f52d34885fc693467f373f7f0df2e528592d28d304873bedd7197",
+    "test-v20.cjs": "b296007ec71d121fe78b99724202ada1cd028450867a1ccd05fe0859676b6520",
+    "test-v21.cjs": "849bb8b607c9ce2624268e2eef3e9eb90b963649c9e1b2866343279c2b13cb65",
+    "test-v22.cjs": "8baa1f3c1da21bd67db07a700fda0506f9d554b9560f8ab86c3e8e530857efb9",
+    "test-v23.cjs": "3e773e2924f1d906b57ff985992819274d9349eba2309f1c9894607c8153b4de",
+    "test-v24.cjs": "b13c7bb101f2f75d90bfb866c86ed8df74d80857753b049ad6462381a1b54747",
+    "test-v25.cjs": "c29c82c435a7681d11c6b915a6e47477bb788d0fca08208816976f75e341a542",
+    "test-v26.cjs": "5ff818fa881a8aaf30d240888d7ba3a98d0d6c9a8667be69a9a4bb0defbe09fc",
+    "test-v27.cjs": "8205a872101de13cd93e782932d72157716718aaba7e8c6c1291fa42d6e5d260",
+    "test-v28.cjs": "6a07e63109f2e3dbac4d2285ff8ad40c64352abf62a0a0e1a7f0691223d225db",
+    "test-v29.cjs": "ad1081fa7b776a10956a15c9e2f1917ffaa5aab0f02caf6f2a178ccaf0192112",
+    "test-v3.cjs": "46f6a0367fa80df46838491b26e5d8246c87b1a660e66f196b633d11bac5941b",
+    "test-v30.cjs": "ceee0560963dfa8101bb2048fe16a2bfd64287ce1e5932bff9c927b7743685a7",
+    "test-v31.cjs": "f387d3d56aba8a175142ac2677cc8bc357771b3036772015f72fbe59f613f41f",
+    "test-v32.cjs": "81779c1b932e93835121e1dd4caa5b8cbfc176cc17be92bf5ca2b0b9d4a50fe9",
+    "test-v33.cjs": "db6b4b9e4309fb5cd26f6c229244df23d609394de72b19ff3996c8c2675a3171",
+    "test-v34.cjs": "20357ecf51a7fb8028951f80a65ba2a5ccaf29261119c32bd10bc84d6ed6dcbc",
+    "test-v35.cjs": "dae2aff18c925573f3da0d1e23a4a70054dff67b8a641898417fbad725de5e69",
+    "test-v4.cjs": "2138367e9920886b06496c5e7e92c9f73702e94dfafa8bfd90cc500c3765742d",
+    "test-v5.cjs": "c4cf8720835ee1f3c1cb6fe6f5ca5b011963d9c32571424c57ef57600ec1ad41",
+    "test-v6.cjs": "339e2449a8eb97c3eaae5efbcbbab851920840bd7dfa9fb595b346284e79aaa8",
+    "test-v7.cjs": "da7133b93152959c543778606d25ea40c71f6119262f93f3adf2bac506882979",
+    "test-v8.cjs": "8f2e5b42fb511fcdc708e43ae39e0fe8d5254762516a123d19e6a404404848e5",
+    "test-v9.cjs": "1a9bec937d0c6f447baedd5b62d02809cc132009f44e13f5dd5924ee7230a03e",
+    "test.cjs": "5f47e6554b31c581502bf440518515be286e1fb0f0dc1aaf5af5a549ac93c802",
+    "vendor/PDFJS-LICENSE.txt": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+    "vendor/pdf.min.mjs": "0d29c4871eff0b72f3896825f2673ddf7dfbccf815a7095a5d14f5aa68fab0e5",
+    "vendor/pdf.worker.min.mjs": "7fc442c268d107d656755252cf38c422a88e825b7f0caaac6a5f58364dff4179",
+    "worker.cjs": "b15af3f35d4d4f1fb76167b6b90e1aea39793eab52093dfdda012d01594da6bf"
+  },
+  "checks": "Passed 35 suites against the staged build with Node and Python. test-excel.cjs, test-v10.cjs, test-v11.cjs, test-v12.cjs, test-v13.cjs, test-v14.cjs, test-v15.cjs, test-v16.cjs, test-v17.cjs, test-v18.cjs, test-v19.cjs, test-v20.cjs, test-v21.cjs, test-v22.cjs, test-v23.cjs, test-v24.cjs, test-v25.cjs, test-v26.cjs, test-v27.cjs, test-v28.cjs, test-v29.cjs, test-v3.cjs, test-v30.cjs, test-v31.cjs, test-v32.cjs, test-v33.cjs, test-v34.cjs, test-v35.cjs, test-v4.cjs, test-v5.cjs, test-v6.cjs, test-v7.cjs, test-v8.cjs, test-v9.cjs, test.cjs. UI simulation and mocked connectors only. Live browser and production services remain unverified."
+}

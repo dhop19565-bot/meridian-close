@@ -1,0 +1,4 @@
+Company,Period,Line ID,Supplier,Invoice,Voucher,Account,Net GBP,Description
+Ancoats Estates,2026-12,EX-0001,Cornbrook Risk Ltd,CR-901,AP-201,5300,14000.00,Insurance cover from 01/01/2027 to 31/12/2027
+Ancoats Estates,2026-12,EX-0002,Riverside Systems,RS-222,AP-202,5400,1800.00,Software subscription period 01/12/2026 to 28/02/2027
+Ancoats Estates,2026-12,EX-0003,Crown Cleaners,CC-461,AP-203,5100,850.00,Service period 01/12/2026 to 31/12/2026

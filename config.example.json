@@ -1,0 +1,26 @@
+{
+  "workspace": "Replace with the workspace ID from Connections",
+  "intervalSeconds": 60,
+  "dynamics": {
+    "base": "https://example.operations.dynamics.com",
+    "tenant": "REPLACE-TENANT-ID",
+    "client": "REPLACE-CLIENT-ID",
+    "entity": "ReplaceWithPublicPostedExpenseLinesEntitySet",
+    "filter": "PostingStatus eq 'Posted' and AccountingDate ge 2026-12-01T00:00:00Z",
+    "companies": {
+      "AE": "Ancoats Estates"
+    },
+    "fields": {
+      "company": "dataAreaId",
+      "date": "AccountingDate",
+      "line": "UniquePostingLineId",
+      "vendor": "SupplierName",
+      "invoice": "InvoiceNumber",
+      "voucher": "Voucher",
+      "account": "MainAccount",
+      "net": "ExpenseAmount",
+      "description": "Description",
+      "currency": "CurrencyCode"
+    }
+  }
+}
