@@ -125,6 +125,24 @@ function unlockMonth(w,p,who,reason){
  const later=Object.keys(w.months).filter(k=>k>p&&locked(w,k)).sort().at(-1);if(later)throw Error('Unlock '+later+' first.');
  const m=w.months[p];m.lock38=null;m.lockLog38.push({action:'Unlocked',by:who,at:new Date().toISOString(),reason})
 }
+// Control tests (dist/controls43.js). The seed makes the random sample repeatable, so the worker can check nobody chose the items.
+function sample43(population,size,seed){
+ let s=seed>>>0;const next=()=>{s=s+0x6D2B79F5>>>0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296};
+ const at=population.map((_,i)=>i);for(let i=0;i<size;i++){const j=i+Math.floor(next()*(at.length-i));[at[i],at[j]]=[at[j],at[i]]}
+ return at.slice(0,size).sort((a,b)=>a-b).map(i=>population[i])
+}
+function testFault43(r){
+ const keys=l=>JSON.stringify(l.map(x=>x.key));
+ if([r.owner,r.reviewer].includes(r.controlOwner))return ['self-approval','the control owner cannot test or review their own control.'];
+ if(!Array.isArray(r.population)||!Array.isArray(r.sample)||!Number.isInteger(r.size)||r.size<1||r.size>r.population.length||keys(sample43(r.population,r.size,r.seed))!==keys(r.sample))return ['sample-changed','the sample is not the one its seed draws.'];
+ if(!['submitted','approved'].includes(r.status))return null;
+ const marks=r.sample.flatMap(s=>r.steps.map((_,j)=>s.results[j]?.v)),fails=marks.filter(v=>v==='fail').length;
+ if(marks.some(v=>!['pass','fail','na'].includes(v)))return ['incomplete','every check needs a result.'];
+ if(r.sample.some(s=>s.results.some(x=>x.v==='fail')&&!s.note?.trim()))return ['incomplete','add a note to each item with a fail.'];
+ if(!['effective','exceptions','deficiency','significant','material'].includes(r.conclusion)||!r.summary?.trim())return ['incomplete','choose a conclusion and write a summary.'];
+ if(r.conclusion==='effective'&&fails)return ['conclusion','the test has a fail, so it cannot conclude effective without exceptions.'];
+ return null
+}
 const itemNote=t=>explained(t)?' · '+gbp(gap(t))+' difference explained by '+openItems(t).length+' open item'+(openItems(t).length>1?'s':''):'';
 function act(m,t,who,action,reason=''){
  if(t.pending9&&['approve','submit'].includes(action))throw Error('Resolve all linked app records before sign-off.');

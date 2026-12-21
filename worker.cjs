@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,rolesClash,locked,monthSeal,lockProblems,assignee,waiting,holidays})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems,openPoints,mayClose,reviewerNow,reviewerNames,second,rolesClash,testFault43,locked,monthSeal,lockProblems,assignee,waiting,holidays})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -260,7 +260,7 @@ function reviewPoints(was,t,me,bad){
 // Every supporting file a workspace refers to: close tasks, prepayment lines, adjustments, journals and custom app records.
 function fileRefs(w){
  const tasks=Object.values(w?.months||{}).flatMap(m=>m.tasks||[]),rows=(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>pg.rows||[]);
- return [...tasks,...(w?.journals36||[]),...(w?.requests42||[]),...rows].flatMap(r=>r.files||[]).concat([...tasks.flatMap(t=>t.pp?.items||[]),...(w?.adjust16||[])].map(r=>r.file)).filter(Boolean)
+ return [...tasks,...(w?.journals36||[]),...(w?.requests42||[]),...(w?.tests43||[]),...rows].flatMap(r=>r.files||[]).concat([...tasks.flatMap(t=>t.pp?.items||[]),...(w?.adjust16||[])].map(r=>r.file)).filter(Boolean)
 }
 function storedFile(w,f,fileInfo){
  const s=fileInfo(f.id);
@@ -389,6 +389,9 @@ const recordSpecs=[
  }},
  // Information requests: owner answers, reviewer asked and accepts.
  {list:'requests42',noun:'Request',label:r=>r.title,content:['e','p','title','detail','due','task','answer','files','owner','reviewer']},
+ // Control tests: the tester submits, someone else reviews, and neither owns the control. Issues: the fixer submits, the tester closes.
+ {list:'tests43',noun:'Control test',label:r=>r.title,content:['control','controlOwner','from','to','steps','population','size','seed','sample','conclusion','summary','files','owner','reviewer'],check:(r,was,w)=>{const c=(w.controls43||[]).find(c=>c.uid===r.control);return !was&&c&&c.owner!==r.controlOwner?['self-approval','the control owner does not match the library.']:was&&['control','controlOwner','from','to','steps','population','size','seed'].some(k=>JSON.stringify(was[k])!==JSON.stringify(r[k]))?['sample-changed','the list, sample and checks are fixed once drawn.']:core.testFault43(r)}},
+ {list:'issues43',noun:'Issue',label:r=>r.title,content:['test','title','due','answer','owner','reviewer']},
  // Custom app records live on their page and use id. The page is part of the key, so a record cannot move between apps.
  {list:'appRecords',noun:'App record',label:r=>r.label,content:['page','period','entity','values','files','review','owner','reviewer'],
   rows:w=>(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>(pg.rows||[]).map(r=>({...r,page:pg.id,uid:pg.id+'/'+r.id,label:pg.name+' · '+(r.values?.[pg.columns?.[0]?.key]||r.id)})))}
@@ -403,7 +406,7 @@ function reviewRecords(spec,before,after,people,me,approvals,violations){
   if(!r?.uid)continue;
   if(seen.has(r.uid)){bad(r,'duplicate-id','this record appears twice.');continue}
   const was=old.get(r.uid),st=r.status,ws=was?.status;seen.add(r.uid);
-  const fault=spec.check?.(r,was);if(fault){bad(r,...fault);continue}
+  const fault=spec.check?.(r,was,after);if(fault){bad(r,...fault);continue}
   if(!was){
    if(['approved','returned','retired'].includes(st))bad(r,'created-approved','a record cannot be created already decided.');
    else if(st==='submitted'&&ident(r,r.owner,'submit as the preparer')&&r.owner===r.reviewer)bad(r,'self-approval','preparer and reviewer are the same person.');
