@@ -78,7 +78,7 @@ Import the statement under Finance desk → Cash matching, match the lines, ente
 
 Finance desk → Journals is for journals you write yourself. Suggested accruals and deferrals stay under Adjustments.
 
-1. Choose **New journal** and paste account, debit, credit and description from Excel. It must balance and needs a reason and a separate reviewer.
+1. Choose **New journal** and paste account, debit, credit and description from Excel. It must balance and needs a reason and a separate reviewer. Attach up to 10 supporting files.
 2. The reviewer approves it or returns it with a reason. Accounts missing from the imported ledger and likely duplicates are pointed out.
 3. **Export** downloads approved journals once, with any reversal dated the first of next month. Choose a D365 file for one company, or a plain CSV for another system. A further copy needs a reason. An exported journal cannot be reopened; correct it with a new one.
 4. Post the journals in your ERP and keep the reference (MJ…) in the line description. After the next GL import the journal shows as Posted, Mismatch or Possible duplicate.

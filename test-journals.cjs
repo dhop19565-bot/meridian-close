@@ -11,7 +11,7 @@ const elem=k=>nodes[k]??={value:'',style:{},focus(){},scrollIntoView(){},showMod
   for(const [,name,opts] of h.matchAll(/<select id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g))elem('#'+name).value=opts.match(/value="([^"]*)" selected/)?.[1]??opts.match(/value="([^"]*)"/)?.[1]??''
  }
 },get innerHTML(){return this.h||''}};
-const ctx=vm.createContext({crypto,structuredClone,TextEncoder,TextDecoder,Blob,btoa,atob,assert,console,setTimeout(){},clearTimeout(){},document:{querySelector:elem,addEventListener(k,v){listeners[k]=v}},localStorage:{getItem(k){return store[k]??null},setItem(k,v){store[k]=v}}});
+const ctx=vm.createContext({crypto,structuredClone,TextEncoder,TextDecoder,Blob,btoa,atob,assert,console,File,Buffer,setTimeout(){},clearTimeout(){},document:{querySelector:elem,addEventListener(k,v){listeners[k]=v}},localStorage:{getItem(k){return store[k]??null},setItem(k,v){store[k]=v}}});
 for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,ctx);
 async function checkJournals(){
  const p=db.period,q=nextPeriod(p);db.gl10={data:{},rev:1};
@@ -23,19 +23,22 @@ async function checkJournals(){
  for(const [text,why] of [['',/at least two/],['7100,10,',/2 to 200/],['7100,10,\n2100,,9.99',/out of balance by £0.01. Debits/],['7100,10,10\n2100,,10',/Line 1.*not both/],['7100,-10,\n2100,,-10',/Line 1/],['7100,ten,\n2100,,10',/Line 1/],['a b,10,\n2100,,10',/Line 1: check the account/],['7100,,\n2100,,',/Line 1/]])assert.throws(()=>parse36(text),why,text);
  // Write, check, submit
  db.actor=0;await handle15('deskGo','X36');assert($('#shell').innerHTML.includes('New journal'));
- const fill=(o={})=>{const v={company36:'0',date36:p+'-31',name36:'December rent',lines36:text36(good),basis36:'Fictional lease LS-1',reviewer36:'1',...o};for(const k in v)$('#'+k).value=v[k];$('#reverse36').checked=o.reverse??true;$('#repeat36').checked=o.repeat??true};
+ const fill=(o={})=>{const v={company36:'0',date36:p+'-31',name36:'December rent',lines36:text36(good),basis36:'Fictional lease LS-1',reviewer36:'1',...o};for(const k in v)$('#'+k).value=v[k];$('#reverse36').checked=o.reverse??true;$('#repeat36').checked=o.repeat??true;$('#files36').files=o.files||[]};
  await handle15('deskX36New');
  fill({reviewer36:'0'});await assert.rejects(handle15('deskX36Preview'),/separate reviewer/);
  fill({date36:q+'-01'});await assert.rejects(handle15('deskX36Preview'),/posting date/);
  fill({basis36:''});await assert.rejects(handle15('deskX36Preview'),/reason/);
- fill();await handle15('deskX36Preview');assert(panel.innerHTML.includes('Not submitted yet'));assert(!db.journals36?.length);
+ const kept=new Map();vault=async(id,data)=>{if(data)kept.set(id,data);return kept.get(id)};
+ fill({files:[new File([''],'empty.pdf')]});await assert.rejects(handle15('deskX36Preview'),/non-empty/);
+ fill({files:[new File(['lease terms'],'lease.pdf')]});await handle15('deskX36Preview');assert(panel.innerHTML.includes('Not submitted yet')&&panel.innerHTML.includes('lease.pdf'));assert(!db.journals36?.length);
  await handle15('deskX36Submit');const r=db.journals36[0];assert.equal(r.status,'submitted');assert.equal(open36(),1);
+ const got=[];fileOut=(name,data)=>got.push([name,Buffer.from(data).toString()]);await handle15('deskX36File',r.uid+'|0');assert.equal(got.join(),'lease.pdf,lease terms');
  // Review: not by the preparer, a return needs a reason, a returned journal is edited and sent again
  await assert.rejects(handle15('deskX36Approve',r.uid),/independent reviewer/);
  await handle15('deskX36Switch',r.uid);assert.equal(db.actor,1);$('#reply36').value='';await assert.rejects(handle15('deskX36Return',r.uid),/Explain/);
  $('#reply36').value='Wrong amount';await handle15('deskX36Return',r.uid);await assert.rejects(handle15('deskX36Edit',r.uid),/Only the preparer/);
- db.actor=0;await handle15('deskX36Edit',r.uid);assert(panel.innerHTML.includes('1234.50'));
- fill({lines36:'7100,1000,\n2100,,1000'});await handle15('deskX36Preview');await handle15('deskX36Submit');assert.equal(db.journals36.length,1);assert.equal(total36(r),100000);
+ db.actor=0;await handle15('deskX36Edit',r.uid);assert(panel.innerHTML.includes('1234.50')&&panel.innerHTML.includes('Keep lease.pdf'));$('#keep360').checked=true;
+ fill({lines36:'7100,1000,\n2100,,1000'});await handle15('deskX36Preview');await handle15('deskX36Submit');assert.equal(db.journals36.length,1);assert.equal(total36(r),100000);assert.equal(r.files.length,1,'files survive an edit');
  db.actor=1;$('#reply36').value='';await handle15('deskX36Approve',r.uid);assert.equal(r.status,'approved');assert.equal(state36(r),'Approved');
  // Duplicate and unknown accounts are pointed out
  db.gl10.data['0/'+p]={id:'a',e:0,p,rows:[{a:'2100',d:p+'-05',j:'V1',v:1}],net:0};

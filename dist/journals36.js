@@ -1,6 +1,6 @@
 'use strict';
 // Journals written by a person: draft → submitted → approved → exported → found in the imported GL. The ERP posts them; nothing is
-// posted here. db.journals36 rows: {uid,e,p,date,name,lines:[{a,v,text}],reverse,repeat,from,basis,owner,reviewer,status,history,export25}.
+// posted here. db.journals36 rows: {uid,e,p,date,name,lines:[{a,v,text}],reverse,repeat,from,basis,owner,reviewer,status,history,files,export25}.
 // Line values are signed pennies, debits positive. worker.cjs applies the same review rules and refuses unbalanced journals.
 const list36=()=> (db.journals36||[]).filter(r=>r.p===db.period&&scope16().includes(r.e));
 const total36=r=>sum9(r.lines.filter(l=>l.v>0).map(l=>l.v));
@@ -95,11 +95,13 @@ function form36(r){
  <label class="ack9"><input id="reverse36" type="checkbox" ${r?.reverse?'checked':''}>Reverse on ${nextPeriod(db.period)}-01</label>
  <label class="ack9"><input id="repeat36" type="checkbox" ${r?.repeat?'checked':''}>Prepare again every month</label>
  ${area('basis36','Reason and evidence reference',r?.basis||'')}
+ ${(r?.files||[]).map((f,i)=>`<label class="ack9"><input id="keep36${i}" type="checkbox" checked>Keep ${esc(f.name)}</label>`).join('')}
+ <label>Supporting files · up to 25 MB each<input id="files36" type="file" multiple></label>
  ${pick4('reviewer36','Reviewer',team,r?.reviewer??(db.actor+1)%team.length)}
  ${btn15('Check journal','X36Preview','right','primary')}</div>`)
 }
 function read36(old){
- const r={uid:old?.uid||id4(),e:+val('company36'),p:db.period,date:val('date36'),name:val('name36').trim(),lines:parse36(val('lines36')),reverse:$('#reverse36').checked,repeat:$('#repeat36').checked,basis:val('basis36').trim(),owner:db.actor,reviewer:+val('reviewer36'),history:old?.history||[]};
+ const r={uid:old?.uid||id4(),e:+val('company36'),p:db.period,date:val('date36'),name:val('name36').trim(),lines:parse36(val('lines36')),reverse:$('#reverse36').checked,repeat:$('#repeat36').checked,basis:val('basis36').trim(),owner:db.actor,reviewer:+val('reviewer36'),history:old?.history||[],files:(draft36.files||[]).filter((_,i)=>$('#keep36'+i)?.checked)};
  if(old?.from)r.from=old.from;
  if(!dateOK(r.date)||r.date.slice(0,7)!==db.period)throw Error('Use a posting date in '+fmt(db.period,true)+'.');
  if(!r.name||!r.basis)throw Error('Add a name, and a reason with its evidence.');
@@ -110,6 +112,7 @@ function open36View(r,preview=false){
  const warn=r.status==='approved'?[]:warnings36(r),m=r.status==='approved'?match36(r):null,mine=r.owner===db.actor;
  show('Journal · '+entities[r.e],`<div class="wp9 gl11 wide27"><h2>${esc(r.name)}</h2><p>${preview?'Not submitted yet':state36(r)} · ${esc(r.date)} · ${esc(team[r.owner])} → ${esc(team[r.reviewer])}${preview?'':' · '+ref36(r)}</p>
  <p>${esc(r.basis)}</p>${r.reverse?`<p>Reverses on ${nextPeriod(r.p)}-01.</p>`:''}${r.repeat?'<p>Prepared again every month.</p>':''}
+ ${(r.files||[]).map((f,i)=>preview?`<p>${esc(f.name)}</p>`:btn15(f.name,'X36File:'+r.uid+'|'+i,'download','link')).join('')||'<p>No supporting files.</p>'}
  ${warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
  ${table11(['Account','#Debit','#Credit','Description'],r.lines.map(l=>`<tr><td>${esc(l.a)}</td>${num11(l.v>0?gbp(l.v):'')}${num11(l.v<0?gbp(-l.v):'')}<td>${esc(l.text)}</td></tr>`).join('')+`<tr><td><strong>Total</strong></td>${num11(gbp(total36(r)))}${num11(gbp(total36(r)))}<td></td></tr>`)}
  ${m&&m.actual.length&&!m.exact?`<p class="warn">The GL has this journal's ID but not the same lines, date or single voucher.</p>${m.actual.map(l=>`<p>${esc(l.d+' · '+l.j+' · '+l.a)} · ${gbp(l.v)}</p>`).join('')}`:''}
@@ -121,11 +124,26 @@ function open36View(r,preview=false){
  <details><summary>History</summary>${r.history.map(h=>`<p>${esc(h.at.slice(0,10)+' · '+(team[h.by]||h.by)+' · '+h.status+' '+h.reason)}</p>`).join('')}</details></div>`)
 }
 const log36=(r,status,reason)=>{r.history=[...r.history,{at:new Date().toISOString(),by:db.actor,status,reason}];note(month(),null,db.actor,'Journal '+status+' · '+r.name+' · '+gbp(total36(r))+(reason?' · '+reason:''))};
+// Files are stored when the journal is checked, before it is submitted, so a failed upload never leaves a journal without its evidence.
+async function preview36(){
+ const d=draft36;if(d?.w!==db)throw Error('Reopen the journal.');
+ if(d.busy)return;
+ const item=read36(d.old),picked=[...($('#files36').files||[])];
+ if(picked.some(f=>!f.size||f.size>25e6))throw Error('Use non-empty files up to 25 MB each.');
+ if(item.files.length+picked.length>10)throw Error('Attach up to 10 files.');
+ d.busy=true;
+ try{
+  for(const f of picked){const saved=await archiveFile(f);item.files.push(saved);(d.files??=[]).push(saved)}
+  if(d!==draft36||d.w!==db||item.owner!==db.actor||item.p!==db.period||!panel.open)return;
+  d.item=item;d.files=item.files;return open36View(item,true)
+ }finally{d.busy=false}
+}
 function handle36(a,x){
- if(a==='New'){draft36={w:db,old:null};return form36()}
- if(a==='Preview'){
-  if(draft36?.w!==db)throw Error('Reopen the journal.');
-  draft36.item=read36(draft36.old);return open36View(draft36.item,true)
+ if(a==='New'){draft36={w:db,old:null,files:[]};return form36()}
+ if(a==='Preview')return preview36();
+ if(a==='File'){
+  const [uid,i]=x.split('|'),f=(db.journals36||[]).find(r=>r.uid===uid)?.files?.[i];if(!f)throw Error('File not found.');
+  return original(f).then(bytes=>fileOut(f.name,bytes,'application/octet-stream'))
  }
  if(a==='Back')return form36(draft36.item);
  if(a==='Submit'){
@@ -160,7 +178,7 @@ function handle36(a,x){
  if(a==='Switch'){actAs(r.status==='submitted'?r.reviewer:r.owner);persist();render();return open36View(r)}
  if(a==='Edit'){
   if(r.owner!==db.actor||!['draft','returned'].includes(r.status)||r.p!==db.period)throw Error('Only the preparer can edit a draft or returned journal, in its own month.');
-  draft36={w:db,old:r};return form36(r)
+  draft36={w:db,old:r,files:[...r.files||[]]};return form36(r)
  }
  const reason=val('reply36').trim();
  if(a==='Approve'||a==='Return'){

@@ -104,6 +104,13 @@ function database(dir){
  INSERT INTO recovery(version,data) VALUES(OLD.version,OLD.data);
  DELETE FROM recovery WHERE version NOT IN (SELECT version FROM recovery ORDER BY version DESC LIMIT 10);
  END;`);
+ // Supporting files. A stored file never changes: a new version is a new file with its own ID.
+ sql.exec(`CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,workspace TEXT NOT NULL,name TEXT NOT NULL,size INTEGER NOT NULL,sha256 TEXT NOT NULL,at TEXT NOT NULL,login TEXT,data BLOB NOT NULL);
+ CREATE TRIGGER IF NOT EXISTS files_no_update BEFORE UPDATE ON files BEGIN SELECT RAISE(ABORT,'files cannot change'); END;
+ CREATE TRIGGER IF NOT EXISTS files_no_delete BEFORE DELETE ON files BEGIN SELECT RAISE(ABORT,'files cannot change'); END;`);
+ const addFile=sql.prepare('INSERT OR IGNORE INTO files VALUES(?,?,?,?,?,?,?,?)'),oneFile=sql.prepare('SELECT * FROM files WHERE id=?');
+ const putFile=f=>addFile.run(f.id,f.workspace,f.name,f.size,f.sha256,f.at,f.login??null,f.data).changes===1;
+ const getFile=id=>oneFile.get(id)||null;
  const history=()=>sql.prepare('SELECT version,saved FROM recovery ORDER BY version DESC').all();
  const recover=(version,dest)=>{
   const row=sql.prepare('SELECT data FROM recovery WHERE version=?').get(version);
@@ -111,7 +118,8 @@ function database(dir){
   fs.mkdirSync(dest,{mode:0o700});
   const target=database(dest);
   try{
-   if(!target.save(row.data,1)||target.read().data!==row.data)throw Error('Recovery verification failed.')
+   if(!target.save(row.data,1)||target.read().data!==row.data)throw Error('Recovery verification failed.');
+   for(const {id} of sql.prepare('SELECT id FROM files').all())if(!target.putFile(getFile(id)))throw Error('Recovery could not copy a supporting file.')
   }finally{target.close()}
  };
  // Append-only, hash-chained audit log. UPDATE and DELETE are refused by triggers; each row's
@@ -133,7 +141,7 @@ function database(dir){
   }
   return {ok:true,count}
  };
- return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,audit,auditRows,auditVerify,close:()=>sql.close()}
+ return {read:()=>read.get(),save:(data,version)=>save.run(data,version).changes===1,history,recover,putFile,getFile,audit,auditRows,auditVerify,close:()=>sql.close()}
 }
 /*
  Server-side sign-off rules for close tasks (month tasks: owner = preparer, reviewer, phase 3 = approved).
@@ -289,10 +297,10 @@ function reviewNotes(before,after,people,me,approvals,violations){
 // Review-controlled records outside the close checklist. Each has uid, owner and reviewer (indexes into people) and a status.
 // Content keys must not change while a decision is taken, or after approval without reopening.
 const recordSpecs=[
- {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','value','owner','reviewer']},
+ {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','value','file','owner','reviewer']},
  {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']},
  // Journals must balance to be reviewed, and an exported one may already be in the ERP, so it is corrected with a new journal.
- {list:'journals36',noun:'Journal',label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','owner','reviewer'],check(r,was){
+ {list:'journals36',noun:'Journal',label:r=>r.name,content:['e','p','date','name','lines','reverse','repeat','from','basis','files','owner','reviewer'],check(r,was){
   if(was?.export25&&(r.status!=='approved'||JSON.stringify(r.export25)!==JSON.stringify(was.export25)))return ['exported','it has been exported. Correct it with a new journal.'];
   const v=Array.isArray(r.lines)?r.lines.map(l=>l?.v):[];
   if(['submitted','approved'].includes(r.status)&&(v.length<2||!v.every(Number.isSafeInteger)||v.reduce((n,x)=>n+x,0)!==0))return ['unbalanced','debits and credits do not agree.']
@@ -576,6 +584,25 @@ function createHandler(store,html,host,info,env=process.env,transport=fetch,conf
     }
    }
 
+   // Supporting files, limited to the workspace they were stored for. The stored hash is checked every time one is opened.
+   const fileId=/^\/files\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(req.url)?.[1];
+   if(fileId&&req.method==='GET'){
+    const f=store.getFile(fileId);
+    if(!f||access&&f.workspace!==access.workspace)return send(404);
+    if(sha256(f.data)!==f.sha256){log('file damaged',{login:access?.login,workspace:f.workspace,file:fileId});return send(500)}
+    res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':f.data.length,'Content-Disposition':'attachment','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(Buffer.from(f.data));return
+   }
+   if(fileId&&req.method==='POST'&&req.headers['content-type']==='application/octet-stream'){
+    const workspace=access?.workspace??String(req.headers['x-workspace']||''),name=decodeURIComponent(req.headers['x-file-name']||'').slice(0,200);
+    if(!name||!core.decodeBook(store.read().data).spaces.some(w=>w.studio?.id===workspace))return send(400);
+    const chunks=[];let size=0;
+    for await(const chunk of req){size+=chunk.length;if(size>25e6)return send(413,{reason:'Use a file up to 25 MB.'});chunks.push(chunk)}
+    if(!size)return send(400);
+    const data=Buffer.concat(chunks),hash=sha256(data);
+    if(!store.putFile({id:fileId,workspace,name,size,sha256:hash,at:new Date().toISOString(),login:access?.login,data}))return send(409);
+    log('file stored',{login:access?.login,workspace,file:fileId,name,size,sha256:hash});
+    return send(200,{sha256:hash})
+   }
    if(req.url==='/version'&&req.method==='GET')return send(200,{version:store.read().version,status:info.status});
    if(req.url==='/state'&&req.method==='GET')return send(200,scoped());
    if(req.url==='/state'&&req.method==='POST'&&req.headers['content-type']==='application/json'){
@@ -637,7 +664,7 @@ if(require.main===module){
  if(process.argv[2]==='--audit'){console.table(store.auditRows(Number(process.argv[3])||50));store.close();return}
  if(process.argv[2]==='--audit-verify'){const r=store.auditVerify();console.log(r.ok?'Audit log intact · '+r.count+' entries':'Audit log BROKEN at entry '+r.brokenAt);store.close();process.exitCode=r.ok?0:1;return}
  if(process.argv[2]==='--recover'){
-  try{store.recover(Number(process.argv[3]),path.resolve(process.argv[4]));console.log('Verified new local database. Check file attachments separately.')}finally{store.close()}
+  try{store.recover(Number(process.argv[3]),path.resolve(process.argv[4]));console.log('Verified new local database.')}finally{store.close()}
   return
  }
  const cfgFile=path.join(dir,'config.json'),cfg=fs.existsSync(cfgFile)?JSON.parse(fs.readFileSync(cfgFile,'utf8')):{};
