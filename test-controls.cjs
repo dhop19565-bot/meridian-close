@@ -115,9 +115,41 @@ const {core,database,createHandler,hashPassword,checkPassword}=require('./worker
   await refused('rev',(w,ts)=>{pick(ts).gl=(pick(ts).gl||0)+1},'edited-after-approval');
   // Unrelated edits by anyone still save
   assert.equal((await attempt('oth',(w,ts)=>{const t=ts.find(t=>t.phase<2);t.desc=(t.desc||'')+' note'})).code,200);
+
+  // Adjustments (journal proposals) and schedules: same pattern on records keyed by uid
+  const R=people.indexOf(reviewer),O=people.indexOf(other);
+  const adj={uid:'adj-1',e:0,p:w0.period,id:'acc-1',src:'s',kind:'Accrual',vendor:'Fictional Supplies',expense:'6100',credit:'2300',value:420000,owner:O,reviewer:R,status:'submitted'};
+  const sch={uid:'sch-1',kind:'lease',e:0,name:'Fictional lease',ref:'LEASE-1',basis:'Fictional agreement',fields:{rent:100000},owner:O,reviewer:R,status:'submitted',history:[]};
+  const rec=(w,list,uid)=>w[list].find(r=>r.uid===uid);
+  await refused('rev',w=>{(w.adjust16??=[]).push({...adj})},'not-preparer');
+  await refused('oth',w=>{(w.adjust16??=[]).push({...adj,status:'approved'})},'created-approved');
+  await refused('oth',w=>{(w.adjust16??=[]).push({...adj,reviewer:O})},'self-approval');
+  assert.equal((await attempt('oth',w=>{(w.adjust16??=[]).push({...adj});(w.schedules27??=[]).push(structuredClone(sch))})).code,200);
+  for(const [list,uid] of [['adjust16','adj-1'],['schedules27','sch-1']]){
+   await refused('oth',w=>{rec(w,list,uid).status='approved'},'not-reviewer');
+   await refused('anon',w=>{rec(w,list,uid).status='approved'},'no-identity');
+   await refused('rev',w=>{const r=rec(w,list,uid);r.status='approved';r.reviewer=O},'self-approval');
+   await refused('rev',w=>{const r=rec(w,list,uid);r.status='approved';list==='adjust16'?r.value++:r.fields.rent++},'edited-on-approval');
+   await refused('oth',w=>{rec(w,list,uid).status='returned'},'not-reviewer');
+   const ok=await attempt('rev',w=>{rec(w,list,uid).status='approved'});assert.equal(ok.code,200,ok.text);
+   const a=store.auditRows(5).find(r=>r.action===(list==='adjust16'?'adjustment':'schedule')+' approved');
+   assert.equal(a.login,'rev');assert.equal(JSON.parse(a.detail).uid,uid);
+   await refused('rev',w=>{const r=rec(w,list,uid);list==='adjust16'?r.value++:r.fields.rent++},'edited-after-approval');
+   await refused('rev',w=>{w[list]=w[list].filter(r=>r.uid!==uid)},'deleted-after-approval');
+  }
+  // Export requests are recorded against the signed-in person only
+  await refused('rev',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}},'not-preparer');
+  assert.equal((await attempt('oth',w=>{rec(w,'adjust16','adj-1').export25={at:'2026-12-21T00:00:00Z',by:O}})).code,200);
+  assert.equal(store.auditRows(3).find(r=>r.action==='export requested').login,'oth');
+  // Retiring a stale approval is the reviewer's call; reopening a schedule is the preparer's
+  await refused('oth',w=>{rec(w,'adjust16','adj-1').status='retired'},'not-reviewer');
+  assert.equal((await attempt('rev',w=>{rec(w,'adjust16','adj-1').status='retired'})).code,200);
+  await refused('rev',w=>{rec(w,'schedules27','sch-1').status='returned'},'not-preparer');
+  assert.equal((await attempt('oth',w=>{rec(w,'schedules27','sch-1').status='returned'})).code,200);
+  await refused('rev',w=>{rec(w,'schedules27','sch-1').status='submitted'},'not-preparer');
   assert(store.auditVerify().ok);
   store.close()
  }finally{fs.rmSync(dir2,{recursive:true,force:true})}
- console.log('Server-side sign-off: reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
+ console.log('Server-side sign-off (close tasks, adjustments, schedules, exports): reviewer identity, self-approval, reassignment, pre-approved creation and post-approval edits refused and audited; valid approval accepted.');
  console.log('Worker controls: scrypt passwords, sign-in audit, lockout, save audit with content hash, append-only triggers and hash-chain tamper detection passed.')
 })().catch(e=>{console.error(e);process.exit(1)});
