@@ -3,7 +3,8 @@
  D365 trial balance tie-out (GL screen > Check D365 TB). Read-only: validates a
  D365 trial balance export with the d365-file adapter and proves it against the
  GL lines already imported for the same companies and months (erpTieOut).
- Nothing is stored. Reconciliation balances are still set via Import trial balance.
+ The check stores nothing. Balances of existing reconciliations are still set via Import trial balance.
+ When the TB itself is sound, accounts of the open month without a reconciliation are offered (missing-recs.js).
  Company codes come from the D365 GL import (gl10.d365codes) or exact company names.
 */
 let tb36=null;
@@ -18,7 +19,7 @@ function tbStart36(){
  show('Check D365 trial balance',`<div class="gl10"><h2>Tie a D365 trial balance to the imported GL</h2>
  <p>Export the Trial balance list page with the MainAccount dimension set only. Add LegalEntity and Period (YYYY-MM) columns, or export one company and month and name the file <code>TB-&lt;company&gt;-&lt;YYYY-MM&gt;.csv</code>.</p>
  <label>Trial balance CSV<input type="file" id="glTBFile" accept=".csv"></label><p id="glNotice" aria-live="polite"></p>
- <p>Read-only check. Reconciliation balances are not changed.</p></div>`)
+ <p>The check changes no balances. You can then create reconciliations for accounts that have none.</p></div>`)
 }
 // Pure: TB result + workspace -> tie-out report. Exposed for tests.
 function tbReport36(w,r){
@@ -38,7 +39,9 @@ function tbReport36(w,r){
   const [entity,period]=s.split('|'),n=diffs.filter(d=>d.entity===entity&&d.period===period).length;
   return {entity,period,company:entities[codes.get(entity.toLowerCase())],accounts:r.rows.filter(x=>x.entity===entity&&x.period===period).length,gl:withGL.has(s),issues:n}
  });
- return {groups,diffs,warnings:r.warnings}
+ const sound=!diffs.some(d=>d.type!=='gl-vs-tb');
+ const open=sound?r.rows.filter(x=>x.period===w.period).map(x=>({e:codes.get(x.entity.toLowerCase()),code:x.mainAccount,name:x.accountName||'',gl:x.closing})):[];
+ return {groups,diffs,open,warnings:r.warnings}
 }
 async function tbFile36(file){
  if(!file)return;
@@ -60,6 +63,7 @@ async function tbFile36(file){
  <h2>${ok?'Trial balance ties to the GL':rep.diffs.length+' difference'+(rep.diffs.length===1?'':'s')}</h2>
  ${rep.groups.map(g=>`<div class="log"><b>${esc(g.company)} · ${fmt(g.period,true)}</b><p>${g.accounts} accounts · ${g.gl?(g.issues?g.issues+' issue'+(g.issues>1?'s':''):'Agreed'):'No GL imported for this month, so only TB arithmetic was checked'}</p></div>`).join('')}
  ${rep.diffs.length?`<table><thead><tr><th>Check</th><th>Company</th><th>Period</th><th>Account</th><th>Difference</th></tr></thead><tbody>${rep.diffs.slice(0,200).map(d=>`<tr><td>${tbLabels36[d.type]}</td><td>${esc(d.entity)}</td><td>${esc(d.period)}</td><td>${esc(d.mainAccount||'')}</td><td class="late">${gbp(d.difference)}</td></tr>`).join('')}</tbody></table>${glb('Export differences','TBExport','download')}`:''}
+ ${rep.open.length?offer37(rep.open,file.name):''}
  <p>GL movement is compared with TB debit and credit per account. Each TB must sum to zero, closing must equal opening + debit − credit, and each opening must equal the prior month's closing when both are in the file.</p></div>`)
 }
 function tbExport36(){

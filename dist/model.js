@@ -147,11 +147,9 @@ function parseCsv(text){
  if(q)throw Error('Unclosed quotation in CSV.');
  return rows
 }
-function stageTB(m,p,text,name){
+function readTB(text){
  const [h,...rows]=parseCsv(text);
  if(!h||h[0]!=='Account'||new Set(h).size!==h.length)throw Error('Expected Account followed by unique company names.');
- const period=name.match(/Group-TB-(\d{4}-\d{2})/i)?.[1];
- if(period&&period!==p)throw Error('File is for '+period+'. Select the matching month.');
  const columns=entities.map(e=>h.indexOf(e));
  const map=new Map();
  for(const row of rows){
@@ -159,7 +157,13 @@ function stageTB(m,p,text,name){
   if(!Number.isInteger(code)||code<=0||map.has(code)||row.length!==h.length)throw Error('Check the source for missing columns or duplicate or invalid account numbers.');
   map.set(code,row)
  }
+ return {map,columns}
+}
+function stageTB(m,p,text,name,allowNone=false){
+ const {map,columns}=readTB(text);
+ const period=name.match(/Group-TB-(\d{4}-\d{2})/i)?.[1];
+ if(period&&period!==p)throw Error('File is for '+period+'. Select the matching month.');
  const data=m.tasks.filter(t=>t.code&&map.has(t.code)&&columns[t.entity]>0&&map.get(t.code)[columns[t.entity]]!=='').map(t=>[t,pennies(map.get(t.code)[columns[t.entity]])]);
- if(!data.length)throw Error('No matching accounts and companies. Use the Group TB format shown.');
+ if(!data.length&&!allowNone)throw Error('No matching accounts and companies. Use the Group TB format shown.');
  return data
 }
