@@ -20,7 +20,7 @@ function describe6(n,r){
   return [labels.length>1?(n.all?'All':'Any')+' of '+labels.length+' conditions':labels[0],labels.length>1?labels.join(' · '):'Yes or no']
  }
  if(n.kind==='task')return [a.title,team[a.owner]+' → '+team[a.reviewer]];
- if(n.kind==='queue')return ['Queue for review','1200 · Prepayments'];
+ if(n.kind==='queue')return ['Queue for review','Prepayments schedule'];
  if(n.kind==='gate')return ['Draft journal',team[n.reviewer]+' · Decision'];
  if(n.kind==='row')return [s.pages.find(p=>p.id===a.target)?.name||'Select page','Append mapped fields'];
  if(n.kind==='alert')return ['Escalate to lead',team[db.lead]];
@@ -122,8 +122,8 @@ function inspector6(){
  if(n.kind==='task')body+=txt6('Title','Task title',a.title,'maxlength="150"')+`<div class="tokens6">${Object.keys(fields).map((k,i)=>btn6(fields[k],'Token:'+i,'','link')).join('')}</div>`+sel6('Owner','Preparer',team,a.owner)+sel6('Reviewer','Reviewer',team,a.reviewer)+txt6('BD','Working days from month end',a.bd,'type="number" min="-25" max="25"')+'<p>Creates a one-off checklist task and continues immediately.</p>';
  if(n.kind==='row')body+=sel6('Target','Destination',dict4(s.pages),a.target)+(s.pages.find(v=>v.id===a.target)?.columns||[]).map((col,i)=>col.calc?'':sel6('Map'+i,col.name,{'':'Leave blank',...fields},a.map[col.key]||'')).join('');
  if(n.kind==='alert')body+=`<p>Flag this task in the inbox for ${esc(team[db.lead])}, the workspace close lead.</p>`;
- if(n.kind==='queue')body+='<p>Add a pending invoice to the managed prepayments workpaper on account 1200. Confirmation is required before it changes the balance.</p>';
- if(n.kind==='gate')body+=sel6('Reviewer','Journal reviewer',team,n.reviewer)+'<p>Add this after Prepayments. Meridian drafts the unexpired amount using daily allocation. Debit 1200 and credit the original expense account.</p><p>Approval requires a confirmed matching line and a separate reviewer. A return requires a reason. Neither action posts to a ledger.</p>';
+ if(n.kind==='queue')body+='<p>Add a pending invoice to the managed prepayments workpaper. Confirmation is required before it changes the balance.</p>';
+ if(n.kind==='gate')body+=sel6('Reviewer','Journal reviewer',team,n.reviewer)+'<p>Add this after Prepayments. Meridian drafts the unexpired amount using daily allocation. Debit the prepayment account and credit the original expense account.</p><p>Approval requires a confirmed matching line and a separate reviewer. A return requires a reason. Neither action posts to a ledger.</p>';
  if(n.kind==='end')body+=txt6('Label','Outcome label',n.label,'maxlength="70"')+'<p>This route ends here. Insert steps above this card to add more actions.</p>';
  const options=n.kind==='end'?btn6('Insert before','Insert:'+p.id+'|'+edge,'plus'):btn6(fork6(n)?first:'Add next','Insert:'+n.id+'|yes','plus')+(fork6(n)?btn6(second,'Insert:'+n.id+'|no','plus'):'');
  return body+`<div class="tools section6">${options}${p&&n.kind!=='end'?btn6('Remove step','Remove','','link'):''}</div>`

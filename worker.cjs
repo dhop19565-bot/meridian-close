@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,conflict4,ppTotals,appData9,unexplained,openItems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,ppCode,conflict4,ppTotals,appData9,unexplained,openItems})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -94,7 +94,7 @@ function database(dir){
    return {...pg,rows:[]}
   });
   for(const r of s.rules){if(!validId(r.id))throw Error('Invalid rule key.');core.checkRule(w,r)}
-  for(const t of w.months[w.period].tasks)if(t.code===1200){t.pp={items:[],versions:[]};t.auto=false;core.ppStamp(t,w.period,'Meridian')}
+  for(const t of w.months[w.period].tasks)if(t.code===core.ppCode(w)){t.pp={items:[],versions:[]};t.auto=false;core.ppStamp(t,w.period,'Meridian')}
   book.spaces=[w]
  }
  sql.prepare('INSERT OR IGNORE INTO state VALUES (1,1,?)').run(core.encodeBook(book));

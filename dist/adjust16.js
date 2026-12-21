@@ -92,12 +92,14 @@ function adjust16(){
  ${skipped.length?`<details><summary>Excluded · ${skipped.length}</summary>${skipped.map(r=>`<p>${esc(r.vendor)} · ${esc(r.note)} ${btn15('Restore','Restore:'+db.adjust16.indexOf(r),'','link')}</p>`).join('')}</details>`:''}`
 }
 // D365 accounts for the exported journal. The expense side keeps its main account, because GL checks compare main accounts.
-const balance16=(w,r)=>r.kind==='Prepayment'?w.d365prepaid||'1200':w.d365accrual||r.credit;
+const balance16=(w,r)=>r.kind==='Prepayment'?w.d365prepaid||String(ppFor(w,w.months[r.p],r.e)?.code||ppCode(w)):w.d365accrual||r.credit;
 function unknown16(w,e,account){
  const rows=Object.entries(w.gl10?.data||{}).filter(([k])=>k.startsWith(e+'/')).flatMap(([,d])=>d.rows),main=account.split('-')[0];
  return rows.some(l=>l.a===main)?'':main+' is not in the imported ledger for this company. Check it exists in D365.'
 }
-const fields16=r=>db.gl10?.d365codes?`<div class="cols">${input('led16','Expense account in D365',r.led||r.expense,'maxlength="60"')}${input('bal16',(r.kind==='Prepayment'?'Prepayment':'Accrual')+' account in D365',balance16(db,r),'maxlength="60"')}</div><p>Include dimensions in your D365 order, for example 602200-BU10-FIN.${unknown16(db,r.e,balance16(db,r))?' <b>'+esc(unknown16(db,r.e,balance16(db,r)))+'</b>':''}</p>`:'';
+const fields16=r=>db.gl10?.d365codes?`<div class="cols">${input('led16','Expense account in D365',r.led||r.expense,'maxlength="60"')}${input('bal16',(r.kind==='Prepayment'?'Prepayment':'Accrual')+' account in D365',balance16(db,r),'maxlength="60"')}</div><p>Include dimensions in your D365 order, for example 602200-BU10-FIN.${[unknown16(db,r.e,balance16(db,r)),schedule16(db,r)].filter(Boolean).map(x=>' <b>'+esc(x)+'</b>').join('')}</p>`:'';
+// The schedule supports one account, so a deferral posted to another would leave a difference there.
+const schedule16=(w,r)=>{const t=r.kind==='Prepayment'&&ppFor(w,w.months[r.p],r.e);return t?.pp&&balance16(w,r).split('-')[0]!==String(t.code)?'The prepayments schedule is on account '+t.code+'. Post to that account, or the reconciliation will show a difference.':''};
 function accounts16(item){
  if(!db.gl10?.d365codes)return item;
  const led=val('led16').trim(),bal=val('bal16').trim(),pp=item.kind==='Prepayment',ok=/^[A-Za-z0-9][\w.-]{0,59}$/;

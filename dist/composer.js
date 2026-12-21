@@ -54,7 +54,7 @@ function review5(text,clean=text,ai=false){
  const task=r.actions.find(a=>a.type==='task'),source=s.pages.find(p=>p.id===r.source);
  const choices={'-1':'Choose a team member…',...team};
  const queue=r.actions.some(a=>a.type==='queue');
- const missing=queue?db.companies.filter((name,i)=>r.where.every(c=>c.field!=='entity'||c.value===name)&&!month().tasks.some(t=>t.code===1200&&t.entity===i&&t.pp)):[];
+ const missing=queue?db.companies.filter((name,i)=>r.where.every(c=>c.field!=='entity'||c.value===name)&&!ppFor(db,month(),i)?.pp):[];
  const filters=r.where.map(c=>`<li>${esc(fields[c.field])} ${esc(comparisons[c.op])} <strong>${esc(c.field==='amount'?cash5(c.value):c.value)}</strong></li>`).join('');
  show(ai?'AI draft · Review required':'Local draft · Review required',`<div class="pair"><h2>${esc(r.name)}</h2><span class="badge s0">Draft</span></div>
  <div class="quote5">${esc(text)}${ai?'<hr><strong>AI interpretation</strong><br>'+esc(clean):''}</div>

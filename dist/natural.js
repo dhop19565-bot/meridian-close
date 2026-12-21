@@ -86,7 +86,7 @@ function parse5(space,raw){
   if(!prepayIntent)throw Error('To add an invoice to the managed schedule, ask to queue it for prepayment review.');
   rest=rest.replace(/\b(?:add|send|put|move|include|route) (?:it|them|the invoice) (?:to|in|into) (?:the |my )?(?=\s|workbook|schedule|workpaper|$)/i,' ');
   actions.push({type:'queue'});
-  notes.push('A pending line goes to the Review sheet on account 1200. Confirmation is required before the schedule balance changes. No journal is created or posted.')
+  notes.push('A pending line goes to the prepayments Review sheet. Confirmation is required before the schedule balance changes. No journal is created or posted.')
  }
  if(writeRow){
   const map={};

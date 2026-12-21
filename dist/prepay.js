@@ -21,6 +21,9 @@ function ppTotals(list,p){
  for(const key of ['opening','added','release','closing'])out[key]=items.reduce((n,r)=>n+r[key],0);
  return out
 }
+// The balance sheet account for prepayments, 1200 unless the workspace sets its own. A schedule already started keeps the account it is on.
+const ppCode=w=>w?.ppAccount||1200;
+const ppFor=(w,m,e)=>m.tasks.find(t=>t.entity===e&&t.pp)||m.tasks.find(t=>t.entity===e&&t.code===ppCode(w));
 const ppPending=t=>!!t.pp?.items.some(r=>r.status==='pending');
 const ppKey=r=>[r.vendor,r.invoice].map(s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'')).join('|');
 function validItem(r){
@@ -32,6 +35,7 @@ function validItem(r){
 }
 function ppCheck(t,r,p,space){
  const problem=validItem(r);if(problem)throw Error(problem);
+ if(r.expense===String(t.code))throw Error('Use the original expense account, not the prepayment account.');
  if(r.posted!==p&&!(r.posted<p&&p===Object.keys(space.months).sort()[0]&&r.openingEntry))throw Error('Only current expenses can be added. Use an opening item in your first period for existing deferrals.');
  if(r.end<=lastDate(p)&&!(r.openingEntry&&r.end>=p+'-01'))throw Error('No cover remains after month-end. Exclude this expense.');
  if(!r.openingEntry&&unexpired(r,lastDate(p))===0)throw Error('No remaining balance after rounding.');

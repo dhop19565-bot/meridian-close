@@ -25,7 +25,7 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Merge `feature/adjustment-dimensions` once CI is green. Next: prepayment schedules are still tied to account 1200 inside Meridian, so a D365 chart needs that made configurable.
+1. Merge `feature/prepayment-account` once CI is green. Next: let one suggested accrual split across several dimensions, so payroll-type costs do not need a separate journal.
 2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
    a. Done: sign-off with explained differences (PR 14).
    b. Done: Cash matching feeds the bank reconciliation (branch `feature/bank-rec-feed`).
@@ -43,6 +43,13 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Prepayment account is a setting (Claude Code, branch feature/prepayment-account)
+
+- The prepayment account was fixed at 1200 across the app. It is now `w.ppAccount`, set on the Prepayments page when starting a schedule, default 1200. Use `ppFor(w,month,e)` and `ppCode(w)` in dist/prepay.js, never a literal.
+- A schedule already started keeps the account it is on.
+- An expense range account is refused. A deferral aimed at a different account from the schedule shows a warning.
+- Tests are in test-d365-suggestions.cjs. Also run in Chromium.
 
 ### 2026-12-21: Suggested accruals and deferrals from a D365 ledger (Claude Code, branch feature/adjustment-dimensions)
 
