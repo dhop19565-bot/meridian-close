@@ -34,7 +34,7 @@ function reviewAction6(a,id){
  }
  const mine=l.waiting&&db.actor===j.reviewer;
  show('Prepayment journal',`<h2>${esc(l.title)}</h2><p>${esc(entities[l.entity])} · ${fmt(l.period,true)} · ${esc(l.status)}</p>
- <div class="box"><h3>Draft adjustment · GBP</h3><div class="pair"><p>Debit 1200 · Prepayments</p><strong>${gbp(j.value)}</strong></div><div class="pair"><p>Credit ${esc(j.credit)} · Expense</p><strong>${gbp(j.value)}</strong></div><small>${esc(j.voucher)} · Net ${gbp(j.net)} · ${esc(j.start)} to ${esc(j.end)} · Daily allocation</small></div>
+ <div class="box"><h3>Draft adjustment · GBP</h3><div class="pair"><p>Debit ${esc(j.debit)} · Prepayments</p><strong>${gbp(j.value)}</strong></div><div class="pair"><p>Credit ${esc(j.credit)} · Expense</p><strong>${gbp(j.value)}</strong></div><small>${esc(j.voucher)} · Net ${gbp(j.net)} · ${esc(j.start)} to ${esc(j.end)} · Daily allocation</small></div>
  <p>Workpaper preparer · ${esc(team[t?.owner??j.owner])}<br>Journal reviewer · ${esc(team[j.reviewer])}</p>
  ${reason?`<p class="warn">${esc(reason)}</p>`:'<p>Confirmed workpaper line matches the journal.</p>'}
  <div class="tools">${btn6('Workpaper line','ReviewEvidence:'+id,'file')}${btn6('Run path','ReviewTrace:'+id,'flow')}</div>

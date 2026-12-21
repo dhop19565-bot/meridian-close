@@ -54,8 +54,19 @@ async function checkSuggestions(){
  const post=(r,lines)=>rows16(db,0,db.period).push(...lines.map(([x,v])=>({e:0,a:x,v,d:lastDate(db.period),j:'GNJL-'+r.kind,text:ref36(r)+' '+r.vendor})));
  post(a,[['602100',1450000],['220100',-1450000]]);post(b,[['130100',3340000],['604100',-3340000]]);
  assert.equal(match25(a).status,'Matched');assert.equal(match25(b).status,'Matched');csv10=was;valid17=valid;
+ // A schedule on the chart's own prepayment account: set once, used by new schedules, deferrals and exports. Schedules already started keep theirs
+ const m=month(),old=ppFor(db,m,0),task=m.tasks.find(t=>t.entity===1&&t.code===1200);assert.equal(old.code,1200);
+ entity=1;delete task.pp;Object.assign(task,{owner:0,phase:0,source:null,proof:'',code:1201});db.actor=0;page=6;
+ assert(/No reconciliation for account 1200 yet/.test(prepayView()));
+ for(const [bad,why] of [['0140100',/GL number/],['604100',/expense range/]]){$('#ppAccount').value=bad;assert.throws(()=>v3Action('ppCreate'),why)}
+ $('#ppAccount').value='140100';v3Action('ppCreate');const t=ppTask();assert.equal(t.code,140100);$('#ppAccount').value='150100';assert.throws(()=>v3Action('ppStart'),/Change account first/);$('#ppAccount').value='140100';v3Action('ppStart');assert(t.pp&&/140100 · Prepayments/.test(prepayView()));
+ assert.equal(ppFor(db,m,0),old,'the other company keeps its schedule');assert.equal(code17({e:1,p:db.period}),'140100');assert.equal(code17({e:0,p:db.period}),'1200');
+ assert.throws(()=>ppCheck(t,{vendor:'V',invoice:'I',voucher:'J',expense:'140100',net:5,start:'2026-12-01',end:'2027-11-30',posted:db.period},db.period,db),/not the prepayment account/);
+ const next=roll(m,'2027-01');assert.equal(ppFor(db,next,1).code,140100);
+ assert.equal(decodeBook(encodeBook(book)).spaces.find(s=>s.ppAccount)?.ppAccount,140100);
+ assert.match(schedule16({...db,d365prepaid:'130100'},{kind:'Prepayment',p:db.period,e:1}),/account 140100/);assert.equal(schedule16({...db,d365prepaid:'140100-BU10'},{kind:'Prepayment',p:db.period,e:1}),'');
  // Without a D365 ledger nothing changes: no supplier, no suggestion, and no extra fields
  assert.equal(who16({gl10:{}},{v:5,text:'Rent - Someone'}),'');const codes=db.gl10.d365codes;delete db.gl10.d365codes;assert.equal(fields16(rent),'');db.gl10.d365codes=codes;
- console.log('D365 suggestions: suppliers from descriptions, dimensions, account checks, review, export and posting confirmation passed.')
+ console.log('D365 suggestions: suppliers from descriptions, dimensions, account checks, prepayment account, review, export and posting confirmation passed.')
 }
 vm.runInContext('('+checkSuggestions.toString()+')()',ctx).catch(e=>{console.error(e);process.exitCode=1})

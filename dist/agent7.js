@@ -16,7 +16,7 @@ function validate7(w,a){
  if(!Number.isSafeInteger(a.min)||a.min<0||!Number.isSafeInteger(a.large)||a.large<1)throw Error('Check the minimum and high-value amounts.');
  if(typeof a.category!=='string'||typeof a.enabled!=='boolean'||!Number.isInteger(a.version)||a.version<1)throw Error('Invalid agent settings.')
 }
-const schedule7=(w,ev)=>w.months[ev.period].tasks.find(t=>t.entity===ev.entity&&t.code===1200);
+const schedule7=(w,ev)=>ppFor(w,w.months[ev.period],ev.entity);
 function inspect7(w,a,e){
  const {item:i,data:d}=e;
  if((a.company!==-1&&e.entity!==a.company)||(a.category&&a.category!==d.category)||a.min>i.net)return null;

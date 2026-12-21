@@ -2,8 +2,10 @@
 'use strict';
 const period17=()=> (db.adjust16||[]).filter(r=>r.p===db.period&&r.status!=='excluded'&&scope16().includes(r.e));
 const stale17=r=>r.src!==rev16(db,r.e,r.p);
+// The account the prepayment schedule is on, in the adjustment's own month.
+const code17=r=>String(ppFor(db,db.months[r.p]||month(),r.e)?.code||ppCode(db));
 function linked17(r){
- const t=month().tasks.find(t=>t.entity===r.e&&t.code===1200);
+ const t=ppFor(db,month(),r.e);
  return t?.pp?.items.find(x=>x.uid===r.uid&&x.status==='accepted')
 }
 function valid17(r){
@@ -22,7 +24,7 @@ function lines17(rows,reversals=true){
  const lines=[];
  for(const r of rows){
   if(!valid17(r))continue;
-  const pp=r.kind==='Prepayment',dr=pp?'1200':r.expense,cr=r.credit;
+  const pp=r.kind==='Prepayment',dr=pp?code17(r):r.expense,cr=r.credit;
   function pair(date,d,c,kind){
    for(const [account,debit,credit] of [[d,r.value,0],[c,0,r.value]])lines.push([date,entities[r.e],r.uid,kind,r.vendor,r.invoice||'',account,amount(debit),amount(credit),team[r.owner],team[r.reviewer],r.note])
   }
@@ -37,8 +39,8 @@ function decide17(r,accept,reason){
  if(accept&&stale17(r))throw Error('The GL changed. Return this proposal and rescan.');
  if(!accept&&!reason.trim())throw Error('Explain why this needs changes.');
  if(accept&&r.kind==='Prepayment'){
-  const t=month().tasks.find(t=>t.code===1200&&t.entity===r.e);
-  if(!t||t.map9||t.link9||!t.pp&&(t.source!=null||t.proof))throw Error('Set up a dedicated 1200 prepayment schedule first.');
+  const t=ppFor(db,month(),r.e);
+  if(!t||t.map9||t.link9||!t.pp&&(t.source!=null||t.proof))throw Error('Start the prepayments schedule on account '+(t?.code||ppCode(db))+' first.');
   ppCheck(t,r,r.p,db);
   if(t.pp?.items.some(x=>x.status==='pending'&&ppKey(x)===ppKey(r)))throw Error('Resolve the duplicate pending invoice in Prepayments first.');
   if(calc16(r,r.p)!==r.value)throw Error('Recalculate the working first.');
@@ -57,7 +59,7 @@ function journals17(){
 function open17(i){
  const r=db.adjust16[i],can=r.reviewer===db.actor&&r.status==='submitted';
  show('Review journal · '+entities[r.e],`<div class="wp9"><h2>${esc(r.vendor)} · ${gbp(r.value)}</h2><p>${state17(r)} · Prepared by ${esc(team[r.owner])} · ${esc(r.p)}</p>
- <div class="tie9"><div><small>Debit</small>${esc(r.kind==='Accrual'?r.led||r.expense:r.bal||'1200')}</div><div><small>Credit</small>${esc(r.kind==='Accrual'?r.bal||r.credit:r.led||r.credit)}</div><div><small>Difference</small>£0.00</div></div>
+ <div class="tie9"><div><small>Debit</small>${esc(r.kind==='Accrual'?r.led||r.expense:r.bal||code17(r))}</div><div><small>Credit</small>${esc(r.kind==='Accrual'?r.bal||r.credit:r.led||r.credit)}</div><div><small>Difference</small>£0.00</div></div>
  ${r.bal&&unknown16(db,r.e,r.bal)?`<p class="warn">${esc(unknown16(db,r.e,r.bal))}</p>`:''}<p>${esc(r.note)}</p>${r.kind==='Prepayment'?`<p>${esc(r.invoice)} · ${r.start} to ${r.end} · ${r.basis} · ${gbp(r.net)}</p><p>${esc(r.text)}</p>`:`<p>Three-month estimate ${gbp(Math.round(r.values.reduce((a,v)=>a+v,0)/3))} · Reverses ${nextPeriod(r.p)}-01</p>`}
  ${r.history.map(x=>`<div class="pair log"><span>${esc(x.d+' · '+x.j+' · '+(x.text||''))}</span><strong>${gbp(x.v)}</strong></div>`).join('')}
  ${r.file?btn15('Original invoice','JFile:'+i,'download'):''}

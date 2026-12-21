@@ -2,7 +2,7 @@
 'use strict';
 let ppCompany=0,ppTab=0,ppBusy=false;
 const ppEntity=()=>entity<0?Math.min(entities.length-1,ppCompany):entity;
-const ppTask=()=>month().tasks.find(t=>t.entity===ppEntity()&&t.code===1200);
+const ppTask=()=>ppFor(db,month(),ppEntity());
 const ppEdit=t=>t.owner===db.actor&&t.phase<2;
 function invoiceReason(r){
  if(r.status==='excluded')return r.reason||'Excluded';
@@ -18,12 +18,13 @@ function ppHeader(){
  return (entity<0?`<select aria-label="Prepayments entity" id="ppCompany">${options(entities,ppEntity())}</select>`:'')+
   (t?.pp?b('Excel','ppExcel:'+t.pp.versions.length,'download')+(ppEdit(t)?b('Scan invoices','ppScan','upload','primary'):b('Open task','open:'+t.id,'list','primary')):'')
 }
+const ppAccountBox=()=>`<div class="ppAccount">${input('ppAccount','Prepayment account for this workspace',ppCode(db),'inputmode="numeric" maxlength="10"')}</div>`;
 function prepayView(){
  const t=ppTask(),company=esc(entities[ppEntity()]);
- if(!t)return `<div class="surface empty">No 1200 reconciliation for ${company}.<br><br>${b('Add prepayments task','ppCreate','plus','primary')}</div>`;
- if(!t.pp)return `<div class="surface intro"><h2>Prepayments · ${company}</h2><p>Start an invoice schedule for account 1200. It will become the supporting figure for this reconciliation. Any uploaded originals stay in the file history. The ledger stays independent.</p>
+ if(!t)return `<div class="surface intro"><h2>Prepayments · ${company}</h2><p>No reconciliation for account ${ppCode(db)} yet.</p>${ppAccountBox()}${b('Add prepayments task','ppCreate','plus','primary')}</div>`;
+ if(!t.pp)return `<div class="surface intro"><h2>Prepayments · ${company}</h2><p>Start an invoice schedule for account ${t.code}. It will become the supporting figure for this reconciliation. Any uploaded originals stay in the file history. The ledger stays independent.</p>
  ${t.source!==null?'<p class="warn">This replaces the existing workpaper amount of '+gbp(t.source)+' with an empty schedule. Enter outstanding cover before submitting.</p>':''}
- ${ppEdit(t)?b('Start schedule','ppStart','plus','primary'):b('Open task','open:'+t.id,'list','primary')}</div>`;
+ ${ppEdit(t)?ppAccountBox()+'<div class="tools">'+b('Start schedule','ppStart','plus','primary')+b('Change account','ppAccount','check')+'</div>':b('Open task','open:'+t.id,'list','primary')}</div>`;
  const {items,versions}=t.pp,totals=ppTotals(items,db.period);
  const waiting=items.filter(r=>r.status==='pending'),ready=waiting.filter(r=>!validItem(r)&&r.posted===db.period&&r.end>lastDate(db.period));
  const excluded=items.filter(r=>r.status==='excluded');
@@ -31,7 +32,7 @@ function prepayView(){
  const edit=ppEdit(t);
  const columns=[['Opening',totals.opening],['Additions',totals.added],['Releases',totals.release],['Closing',totals.closing]];
  const header=`<div class="surface ppTop"><div class="pair">
- <div><h2>${company}</h2><small>1200 · ${esc(t.proof)} · Daily allocation</small></div>
+ <div><h2>${company}</h2><small>${t.code} · ${esc(t.proof)} · Daily allocation</small></div>
  <div class="tools">${badge(taskStatus(month(),t))}${b('Reconcile','open:'+t.id,'rec')}</div></div>
  <div class="ppTotals">${columns.map(([name,n])=>`<div><small>${name}</small><b>${gbp(n)}</b></div>`).join('')}</div>
  <div class="ppMatch"><span>Ledger <strong>${gbp(t.gl)}</strong></span><span class="${gap(t)?'late':''}">Difference <strong>${gbp(gap(t))}</strong></span>
@@ -54,7 +55,7 @@ function fileList(t){
  <div class="tools">${b('Save file','backing:'+t.id+'-'+k,'download','link')}${!t.pp&&!t.map9&&!t.link9&&!f.detail9&&ppEdit(t)&&selected===t.id?b('Reuse','reuse:'+t.id+'-'+k,'','link'):''}</div></div>`).join('')
 }
 function ppEvidence(t){
- return (t.code===1200?`<div class="ppLinks">${b('Prepayments schedule','ppOpen:'+t.entity,'rec','link')}${t.pp?b('Excel v'+t.pp.versions.length,'ppFile:'+t.id,'download','link'):''}</div>`:'')+
+ return (t.pp||t.code===ppCode(db)?`<div class="ppLinks">${b('Prepayments schedule','ppOpen:'+t.entity,'rec','link')}${t.pp?b('Excel v'+t.pp.versions.length,'ppFile:'+t.id,'download','link'):''}</div>`:'')+
  (t.files?.length?'<h3>Excel evidence</h3>'+fileList(t):'')
 }
 function scanDialog(){
@@ -176,16 +177,25 @@ async function scanBatch(){
   if($('#inFiles')===input&&panel.open&&t===ppTask())addBatch(t,rows)
  }finally{ppBusy=false}
 }
+function setAccountPP(){
+ const raw=val('ppAccount').trim();
+ if(!/^[1-9]\d{0,9}$/.test(raw))throw Error('Use a GL number with 1–10 digits and no leading zero.');
+ if(settings16(db).prefix.split(',').some(k=>raw.startsWith(k)))throw Error('Use a balance sheet account. '+raw+' is in your expense range.');
+ db.ppAccount=+raw
+}
 function v3Action(a,x){
  const i=Number(x),t=ppTask(),m=month();
  switch(a){
  case 'ppOpen':ppCompany=i;entity=i;page=6;ppTab=0;panel.close();return render();
+ case 'ppAccount':setAccountPP();return finish('Prepayment account set to '+ppCode(db));
  case 'ppCreate':
-  configure(m,db.actor,{name:'Reconcile prepayments',desc:'Review expense invoices and agree the remaining service balance.',entity:ppEntity(),code:1200,prepMins:45,reviewMins:15,bd:2,due:deadline(db.period,2),deps:[],owner:db.actor,reviewer:(db.actor+1)%team.length,auto:false});
+  setAccountPP();if(ppTask())return finish('Prepayments use the existing '+ppCode(db)+' reconciliation');
+  configure(m,db.actor,{name:'Reconcile prepayments',desc:'Review expense invoices and agree the remaining service balance.',entity:ppEntity(),code:ppCode(db),prepMins:45,reviewMins:15,bd:2,due:deadline(db.period,2),deps:[],owner:db.actor,reviewer:(db.actor+1)%team.length,auto:false});
   return finish('Prepayments task created');
  case 'ppStart':
   if(t.map9||t.link9)throw Error('Disconnect the existing workpaper link first.');
   if(t.pp||!ppEdit(t))throw Error('Open the task as preparer first.');
+  if($('#ppAccount')&&val('ppAccount').trim()!==String(t.code))throw Error('Select Change account first, or put '+t.code+' back.');
   t.pp={items:[],versions:[]};t.auto=false;refreshPP(m,t,db.period,db.actor,'Created prepayment schedule');
   return finish('Schedule started');
  case 'ppTab':ppTab=i;return render();

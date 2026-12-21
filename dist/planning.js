@@ -84,7 +84,7 @@ function workpaperRows(m,p,text){
   seen.add(t.id);
   if(!source&&!proof)continue;
   if(t.map9||t.link9)throw Error('This account is linked. Update its source in Workpapers.');
-  if(t.pp)throw Error('The 1200 workpaper is managed under Prepayments. Leave its two input fields blank.');
+  if(t.pp)throw Error('The '+t.code+' workpaper is managed under Prepayments. Leave its two input fields blank.');
   if(!source||!proof||proof.length>1800)throw Error('Row '+(index+2)+' needs both the balance and reference.');
   const amount=pennies(source);
   if(amount!==t.source||proof!==t.proof)changes.push({t,amount,proof})

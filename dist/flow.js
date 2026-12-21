@@ -12,7 +12,7 @@ function flowFrom6(rule){
 }
 function template6(w){
  const r={id:id4(),version:1,name:'Insurance prepayment review',enabled:false,source:'',trigger:'expense',where:[],actions:[],all:true};
- const m=w.months[w.period],t=m.tasks.find(t=>t.code===1200&&t.pp);
+ const m=w.months[w.period],t=m.tasks.find(t=>t.pp);
  const owner=t?.owner??0,reviewer=owner===w.lead?(owner+1)%w.people.length:w.lead;
  const rejected=node6('task',{action:{type:'task',title:'Resolve returned journal · {supplier} · {invoice}',owner,reviewer,bd:2},yes:end6('Follow-up assigned')});
  const gate=node6('gate',{reviewer,yes:end6('Draft approved'),no:rejected});
@@ -90,14 +90,14 @@ function path6(r,event,start=r.flow,answer=''){
 }
 function journal6(w,ev,reviewer){
  const {item,entity,period}=ev;
- const t=w.months[period].tasks.find(v=>v.code===1200&&v.entity===entity);
+ const t=ppFor(w,w.months[period],entity);
  if(!t?.pp)throw Error('Start the prepayments schedule first.');
  if(t.owner===reviewer)throw Error('The workpaper preparer and journal reviewer must be different.');
  const problem=validItem(item);
  if(problem)throw Error(problem);
  const value=unexpired(item,lastDate(period));
  if(!value||item.posted!==period)throw Error('A draft requires unexpired service in this posting month.');
- return {reviewer,owner:t.owner,task:t.id,value,debit:'1200',credit:item.expense,vendor:item.vendor,invoice:item.invoice,voucher:item.voucher,start:item.start,end:item.end,net:item.net,uid:item.uid}
+ return {reviewer,owner:t.owner,task:t.id,value,debit:String(t.code),credit:item.expense,vendor:item.vendor,invoice:item.invoice,voucher:item.voucher,start:item.start,end:item.end,net:item.net,uid:item.uid}
 }
 function evidence6(w,log){
  const j=log.journal,t=findTask(w.months[log.period],j.task);

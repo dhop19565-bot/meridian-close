@@ -114,7 +114,7 @@ function actionPlan(space,r,event){
    return {...a,values,summary:page.name+' · '+Object.values(values).filter(Boolean).join(' / ').slice(0,180)}
   }
   if(a.type==='queue'){
-   const t=m.tasks.find(t=>t.entity===e&&t.code===1200);
+   const t=ppFor(space,m,e);
    if(!t?.pp)throw Error('Start the prepayments schedule for '+space.companies[e]+' first.');
    return {...a,task:t.id,summary:'Send '+event.data.title+' to prepayments for review'}
   }
