@@ -52,6 +52,11 @@ The same check covers Finance desk adjustment proposals (`adjust16`, approved in
 
 Accepted decisions are audited as `adjustment approved`, `adjustment returned`, `adjustment retired`, `schedule approved`, `schedule returned`, `schedule reopened` and `export requested`.
 
+### Submitting close tasks
+
+- Only the preparer can submit a task (`not-preparer`, `no-identity`), and only a submitted task can be approved (`skipped-review`). The app's automatic submission still works: the task is set to auto, is not on hold, has evidence and its balances agree.
+- The reviewer cannot change the support amount or evidence of a task they review (`reviewer-evidence`). This includes the support CSV import, so the preparer or a third person must run it. Prepayment schedules and linked apps are exempt, because their own reviews restate the balance.
+
 ### Variance explanations
 
 Notes in `gl10.notes` are append-only. A save is refused when an explanation is added under another name (`not-author`) or already reviewed (`created-approved`), when a review is by its author (`self-approval`), under another name (`not-reviewer`), or not on the latest note and current GL extract (`stale-review`), and when a saved note or review is edited or removed (`history-changed`). Accepted reviews are audited as `variance reviewed`.
