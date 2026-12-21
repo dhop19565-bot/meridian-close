@@ -34,7 +34,11 @@ function regular16(months,prefix='5,6,7,8',min=0){
  // One supplier first, so that a named series is never broken up by a line that only happens to fit.
  // Closest fits go first, because a line can belong to one series only.
  const spread=h=>Math.max(...h.map(l=>l.v))/Math.min(...h.map(l=>l.v));
+ // The dimensions change too, but one line for exactly this amount is on the account every month.
+ const only=(m,r)=>{const g=m.filter(l=>l.a===r.a&&l.v===r.v);return g.length===1&&!used.has(g[0])?g[0]:null};
+ const exact=()=>{for(const r of before[0]){const h=used.has(r)?[]:before.map(m=>only(m,r));if(h.length&&h.every(Boolean)){h.forEach(l=>used.add(l));out.push({history:h,name:'',any:h.some(l=>led(l)!==led(r)),led:led(r),a:r.a,mean:r.v,exact:true})}}};
  for(const strict of [true,false]){
+  if(!strict)exact();
   const history=r=>{
    const fits=at.slice(1).map(m=>(m.get(led(r))||[]).filter(l=>!used.has(l)&&close(l.v,r.v)&&(!strict||name(l)===name(r))).sort((a,b)=>Math.abs(a.v-r.v)-Math.abs(b.v-r.v))[0]);
    return fits.every(Boolean)&&close(r.v,...fits.map(l=>l.v))?[r,...fits]:null
@@ -45,14 +49,11 @@ function regular16(months,prefix='5,6,7,8',min=0){
    h.forEach(l=>used.add(l));out.push({history:h,name:strict?name(r):'',led:led(r),a:r.a,mean:Math.round(h.reduce((n,l)=>n+l.v,0)/3),exact:new Set(h.map(l=>l.v)).size===1})
   }
  }
- // The dimensions change too, but one line for exactly this amount is on the account every month.
- const only=(m,r)=>{const g=m.filter(l=>l.a===r.a&&l.v===r.v);return g.length===1&&!used.has(g[0])?g[0]:null};
- for(const r of before[0]){const h=used.has(r)?[]:before.map(m=>only(m,r));if(h.length&&h.every(Boolean)){h.forEach(l=>used.add(l));out.push({history:h,name:'',any:true,led:led(r),a:r.a,mean:r.v,exact:true})}}
  const taken=new Set(),lo=s=>Math.min(...s.history.map(l=>l.v))*.75,hi=s=>Math.max(...s.history.map(l=>l.v))*1.35;
  const find=(s,test)=>now.filter(l=>!taken.has(l)&&l.v>=lo(s)&&l.v<=hi(s)&&test(l)).sort((a,b)=>Math.abs(a.v-s.mean)-Math.abs(b.v-s.mean))[0];
  const place=(k,test)=>{for(const s of out)if(!s.now&&!s.moved){const l=find(s,l=>test(s,l));if(l){taken.add(l);s[k]=l}}};
  const dims=l=>led(l).split('-').slice(1).join('-');
- place('now',(s,l)=>s.name&&name(l)===s.name&&led(l)===s.led);place('now',(s,l)=>s.any&&l.a===s.a&&l.v===s.mean);place('now',(s,l)=>!s.name&&led(l)===s.led);place('now',(s,l)=>s.name&&name(l)===s.name&&l.a===s.a);
+ place('now',(s,l)=>s.name&&name(l)===s.name&&led(l)===s.led);place('now',(s,l)=>s.any&&l.a===s.a&&l.v===s.mean);place('now',(s,l)=>!s.name&&!s.any&&led(l)===s.led);place('now',(s,l)=>s.name&&name(l)===s.name&&l.a===s.a);
  // On another account: the same supplier and dimensions, or with no name exactly the usual amount and dimensions.
  place('moved',(s,l)=>l.a!==s.a&&dims(l)===dims(s.history[0])&&(s.name?name(l)===s.name:!s.any&&s.exact&&l.v===s.mean&&dims(l)));
  for(const s of out)s.ended=!s.now&&!s.moved&&ended16.test(s.history[0].text||'');
@@ -95,7 +96,7 @@ function candidates16(w,e,p){
  const key=r=>JSON.stringify([same11(who(r))||norm16(who(r)),r.a]);
  const previous=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(valid),key));
  const existing=new Set(now.filter(who).map(key));
- const regular=regular16(periods16(p).map(m=>rows16(w,e,m)),policy.prefix),settled=new Set(regular.filter(s=>s.now||s.moved||s.ended).flatMap(s=>s.history));
+ const regular=regular16(periods16(p).map(m=>rows16(w,e,m)),policy.prefix),settled=new Set(regular.filter(s=>(s.name||s.any)&&(s.now||s.moved||s.ended)).flatMap(s=>s.history));
  const accepted=w.months[p]?.tasks.find(t=>t.entity===e&&t.pp)?.pp?.items||[];
  for(const [k,group] of previous[0]){
   if(existing.has(k)||!previous.every(g=>g.has(k)))continue;
