@@ -8,9 +8,9 @@ function stats26(t){
 }
 // Shown on the task to preparer and reviewer, so an explained difference is visible before approval.
 function itemsBox26(t){
- const items=openItems(t),left=residual(t),old=stale31(t);
- if(!items.length&&!gap(t)&&!old)return '';
- return `${old?`<p class="warn">Bank matching, the statement or the ledger changed after this reconciliation was updated. Update it again from Cash matching.</p>`:''}${items.length?`<h3>Open items</h3>${items.map(r=>`<div class="pair log"><span>${esc(r.date)} · ${esc(r.reason)}</span><strong>${gbp(r.v)}</strong></div>`).join('')}`:''}
+ const items=openItems(t),left=residual(t),old=stale31(t),old41=stale41(t);
+ if(!items.length&&!gap(t)&&!old&&!t.fed41)return '';
+ return `${old?`<p class="warn">Bank matching, the statement or the ledger changed after this reconciliation was updated. Update it again from Cash matching.</p>`:''}${old41?`<p class="warn">${old41} Update it again from Matching.</p>`:''}${t.fed41?'<div class="tools">'+(sets41().some(s=>s.id===t.fed41.set)?btn15('Open the matching set','X41Open:'+t.fed41.set,'right','link'):'')+(t.owner===db.actor&&t.phase<2?btn15('Stop using matching','X41Unlink:'+t.id,'x','link'):'')+'</div>':''}${items.length?`<h3>Open items</h3>${items.map(r=>`<div class="pair log"><span>${esc(r.date)} · ${esc(r.reason)}</span><strong>${gbp(r.v)}</strong></div>`).join('')}`:''}
  <div class="pair"><small>Unexplained</small><strong class="${unexplained(t)?'late':''}">${gbp(left)}</strong></div>${accepted45(t)?`<p>Accepted, within the ${gbp(t.limit45)} limit the close lead set.</p>`:''}
  ${explained(t)&&!accepted45(t)?'<p>These items explain the whole difference. Check each one before sign-off. They carry forward until cleared.</p>':''}
  ${btn15(items.length?'Manage open items':'Explain the difference','X26Show:'+t.id,'list','link')}`

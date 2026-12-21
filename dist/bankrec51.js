@@ -105,7 +105,7 @@ const stamp51=(t,s)=>JSON.stringify([s?stamp31(s):null,s?.closing??null,t.gl]);
 // Something changed since the agent last looked. Without this a returned task would come straight back unchanged.
 const due51=(t,p)=>t.agent50?.stamp!==stamp51(t,statement51(t,p));
 function blocker51(t,p,s){
- if(t.pp||t.map9||t.link9||t.feed35||t.activeFile)return 'this reconciliation is linked to other support. Disconnect it or give it to a person.';
+ if(t.pp||t.map9||t.link9||t.feed35||t.fed41||t.activeFile)return 'this reconciliation is linked to other support. Disconnect it or give it to a person.';
  if(!s)return 'import the '+p+' bank statement for account '+t.code+' in Cash matching.';
  if(s.closing==null)return 'enter the closing balance from the '+p+' statement in Cash matching.';
  if(t.gl==null)return 'load the ledger balance for account '+t.code+'.';

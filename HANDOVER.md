@@ -57,6 +57,21 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 - Untested: any live model, and real bank statement wording.
 - Tests: test-bank-agent.cjs. Also run in Chromium against the worker, from agent run to human approval.
 
+### 2026-12-21: Group trial balance and translation (Claude Code, branch feature/group-translation)
+
+- Finance desk > Group trial balance (dist/group48.js). One month-end trial balance per company in its own currency (`db.tb48`), typed eliminations (`db.elim48`), a combined sterling view and a workbook.
+- Translation follows IAS 21: month-end rate for assets and liabilities (`db.rates46`), average for income and expenses, recorded sterling for equity, and the remainder is the translation reserve. Equity carries forward while its own balance is unchanged.
+- The older Group tab (dist/group22.js) still works from GL movements only.
+- Not built: minority interests, acquisition accounting, and other screens in a company's own currency.
+- Tests: test-group-translation.cjs, and a signed-in run in Chromium.
+
+### 2026-12-21: Matching feeds the reconciliation (Claude Code, branch feature/matching-to-rec)
+
+- A matching set with a GL account on one side and a file on the other can support that account's reconciliation (`t.fed41`, `feed41` in dist/match41.js). The file side's closing balance is the support. Unmatched lines and accepted differences become open items.
+- Feeding again rebuilds only the set's own items (`from41`, `key41`). Items carried from earlier months clear when their line is matched. Accepted differences stay until someone clears them.
+- If matches change afterwards, submission and approval stop until it is updated, like the bank and schedule feeds. A set with two GL accounts cannot feed one.
+- Tests: test-matching-rec.cjs, and a signed-in run in Chromium.
+
 ### 2026-12-21: Month-end organiser (Claude Code, branch claude/project-thread-bz5igd)
 
 - First stage of the close agents Darcy asked for: an organiser, then a bank rec agent under its own sign-in. A pre-reviewer and more preparers are later stages. People keep every approval.

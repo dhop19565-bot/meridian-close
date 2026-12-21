@@ -87,6 +87,7 @@ function feed31(s,closing){
  if(d.stale)throw Error('Recheck ledger first.');
  if(t.owner!==db.actor||t.phase>=2)throw Error(t.phase>=2?'Reopen the bank reconciliation first.':'Switch to '+team[t.owner]+', who prepares this reconciliation.');
  if(t.pp||t.map9||t.link9)throw Error('Disconnect the Excel or app link on this reconciliation first.');
+ if(t.feed35||t.fed41)throw Error('This reconciliation already takes its support from another source.');
  if(d.b.length+d.g.length>200)throw Error('Match more lines first. Up to 200 can carry over as open items.');
  const plan=items31(s,t);
  s.closing=closing;t.items26=plan.items;t.fed31={statement:s.id,stamp:stamp31(s),at:new Date().toISOString()};
