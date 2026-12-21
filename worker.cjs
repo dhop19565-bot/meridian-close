@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),http
 const {DatabaseSync}=require('node:sqlite');
 const root=__dirname;
 const shared=['model','prepay','register','planning','engine','evidence9','schema8','agent7','flow','natural'].map(f=>fs.readFileSync(path.join(root,'dist',f+'.js'),'utf8')).join('\n');
-const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,conflict4})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
+const core=vm.runInNewContext(shared+`\n({create:defaultBook,checkSchema8,compute8,schema8,store8,decide8,agents7,validate7,collect7,inspect7,decide7,template6,flowFrom6,decide6,evidence6,path6,parse5,prompt5,threshold5,examples5,encodeBook,decodeBook,studioFor,parseCsv,columns4,sweep4,fromLine,acceptExpense,dateOK,parseUK,dPattern,run4,createSpace,checkRule,labels4,parseLabels4,ppStamp,conflict4,ppTotals,appData9})`,{crypto:globalThis.crypto,structuredClone,TextEncoder,TextDecoder,Blob,Date});
 const cls=['Insurance','Rent','Software','Services','Other','Unclear'];
 const schema={type:'object',additionalProperties:false,properties:{category:{type:'string',enum:cls},start:{type:'string'},end:{type:'string'},evidence:{type:'string'}},required:['category','start','end','evidence']};
 const optAI=env=>env.MERIDIAN_AI==='openai';
@@ -154,12 +154,12 @@ function reviewChanges(before,after,person){
   // The browser can merge quick saves, so an automatic submission may arrive together with its approval.
   const auto=!!(was?.auto??t.auto)&&!was?.hold&&!!t.code&&t.gl!=null&&t.gl===t.source&&!!t.proof?.trim();
   if(t.phase===2&&was?.phase!==2&&!auto&&t.owner!==me)violations.push({...who,rule:me<0?'no-identity':'not-preparer',message:label+': only '+(people[t.owner]||'the assigned preparer')+' can submit this.'});
-  // Reviewers do not write the evidence they sign. Prepayment schedules and linked apps restate it after their own reviews.
-  if(was&&was.phase!==3&&me>=0&&t.reviewer===me&&!was.pp&&!t.pp&&!was.link9&&!t.link9&&!same(was,t,['source','proof']))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
+  // Reviewers do not write the evidence they sign, unless the balance is recalculated from a prepayment schedule or linked app.
+  if(was&&was.phase!==3&&me>=0&&t.reviewer===me&&!same(was,t,['source','proof'])&&!derived(after,was,t,p))violations.push({...who,rule:'reviewer-evidence',message:label+': the reviewer cannot change the support or evidence.'});
   if(t.phase!==3)continue;
   if(!was){violations.push({...who,rule:'created-approved',message:label+': a task cannot be created already approved.'});continue}
   if(was.phase===3){
-   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof']))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
+   if(!same(was,t,['owner','reviewer','entity','code','gl','source','proof','link9'])||JSON.stringify(was.pp?.items??null)!==JSON.stringify(t.pp?.items??null))violations.push({...who,rule:'edited-after-approval',message:label+': approved tasks cannot change. Reopen first.'});
    continue
   }
   if(t.owner===t.reviewer)violations.push({...who,rule:'self-approval',message:label+': preparer and reviewer are the same person.'});
@@ -172,8 +172,82 @@ function reviewChanges(before,after,person){
  const kept=new Set(Object.entries(after.months||{}).flatMap(([p,m])=>(m.tasks||[]).map(t=>p+'/'+t.id)));
  for(const [k,t] of old)if(t.phase===3&&!kept.has(k))violations.push({period:k.split('/')[0],task:t.id,name:t.name,rule:'deleted-after-approval',message:k.split('/')[0]+' · '+(t.name||'task '+t.id)+': approved tasks cannot be deleted. Reopen first.'});
  reviewNotes(before,after,people,me,approvals,violations);
+ reviewPrepayments(before,after,people,me,approvals,violations);
+ reviewRuns(before,after,people,me,approvals,violations);
  for(const spec of recordSpecs)reviewRecords(spec,before,after,people,me,approvals,violations);
  return {approvals,violations}
+}
+// True when a task's support is exactly what its prepayment schedule or unchanged app link calculates.
+function derived(w,was,t,p){
+ try{
+  if(t.link9)return JSON.stringify(t.link9)===JSON.stringify(was.link9)&&t.source===core.appData9(w,t,t.link9,p).value;
+  return !!t.pp&&t.source===core.ppTotals(t.pp.items,p).closing
+ }catch{return false}
+}
+// Prepayment lines (t.pp.items). The task's preparer confirms or excludes each line. Two other routes are the app's own:
+// an approved deferral from Finance desk (desk17), and a line carried forward unchanged from the month before.
+function reviewPrepayments(before,after,people,me,approvals,violations){
+ const at=(w,p,id)=>w?.months?.[p]?.tasks?.find(t=>t.id===id),decided=r=>r.status!=='pending',eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const facts=['net','start','end','posted','expense','vendor','invoice','voucher'];
+ for(const p of new Set([...Object.keys(before?.months||{}),...Object.keys(after.months||{})]))for(const id of new Set([before,after].flatMap(w=>(w?.months?.[p]?.tasks||[]).filter(t=>t.pp).map(t=>t.id)))){
+  const t=at(after,p,id)||at(before,p,id),was=at(before,p,id)?.pp?.items||[],now=at(after,p,id)?.pp?.items||[];
+  const last=new Date(Date.parse(p+'-01T00:00Z')-86400000).toISOString().slice(0,7),prior=at(after,last,id);
+  const bad=(r,rule,text)=>violations.push({record:'prepayment',period:p,task:id,uid:r.uid??null,name:r.vendor??null,preparer:people[t.owner]??null,rule,message:'Prepayment '+p+' · '+(r.vendor||r.invoice||r.uid)+': '+text});
+  const seen=new Set();
+  for(const r of now){
+   if(!r.uid||seen.has(r.uid)){bad(r,'duplicate-id','this line appears twice or has no ID.');continue}
+   seen.add(r.uid);
+   const old=was.find(x=>x.uid===r.uid);
+   if(old&&eq(old,r))continue;
+   if(!decided(r)){if(old&&decided(old))bad(r,'history-changed','a reviewed line cannot go back to pending.');continue}
+   if(r.posted<p&&prior?.pp?.items.some(x=>x.status==='accepted'&&eq(x,r)))continue;
+   const adj=r.desk17?(after.adjust16||[]).find(a=>a.uid===r.uid):null;
+   if(!old&&adj&&adj.status==='approved'&&adj.kind==='Prepayment'&&adj.e===t.entity&&adj.p===p&&adj.reviewer===r.reviewedBy&&r.status==='accepted'&&facts.every(k=>eq(adj[k]??null,r[k]??null))){
+    if((before?.adjust16||[]).find(a=>a.uid===r.uid)?.status==='submitted')continue
+   }
+   if(me<0)bad(r,'no-identity','your login is not linked to a team member, so it cannot review this line.');
+   else if(t.owner!==me)bad(r,'not-preparer','only '+(people[t.owner]||'the assigned preparer')+' can confirm or exclude this line.');
+   else if(r.reviewedBy!==me)bad(r,'not-author','the decision must be recorded under your own name.');
+   else approvals.push({action:'prepayment '+(r.status==='accepted'?'confirmed':'excluded'),period:p,task:id,uid:r.uid,name:r.vendor??null,by:people[me]})
+  }
+  // Carried lines may drop out when the month before changes. Nothing else disappears.
+  for(const r of was)if(!seen.has(r.uid)&&!(r.posted<p&&prior?.pp&&!prior.pp.items.some(x=>x.uid===r.uid&&x.status==='accepted'&&x.end>=p+'-01')))bad(r,'history-changed','schedule lines cannot be removed. Exclude the line instead.')
+ }
+}
+// Workflow journal reviews (studio.runs) and invoice findings: decided once, by the assigned person, under their own name.
+function reviewRuns(before,after,people,me,approvals,violations){
+ const eq=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+ const each=(key,has,check)=>{
+  const old=new Map((before?.studio?.[key]||[]).filter(has).map(r=>[r.id,r])),seen=new Set();
+  for(const r of (after?.studio?.[key]||[]).filter(r=>has(r)||old.has(r.id))){
+   const was=old.get(r.id),bad=(rule,text)=>violations.push({record:key,uid:r.id,name:r.title??r.agent?.name??null,rule,message:(key==='runs'?'Journal review ':'Invoice finding ')+(r.title||r.agent?.name||r.id)+': '+text});
+   if(seen.has(r.id)){bad('duplicate-id','this review appears twice.');continue}
+   seen.add(r.id);check(r,was,bad)
+  }
+  for(const [id,r] of old)if(!seen.has(id))violations.push({record:key,uid:id,name:r.title??r.agent?.name??null,rule:'history-changed',message:'Reviews cannot be deleted.'})
+ };
+ each('runs',r=>!!r.journal,(r,was,bad)=>{
+  if(!was){if(r.decision||!r.waiting)bad('created-approved','a journal review cannot be created already decided.');return}
+  if(!eq(was.journal,r.journal)||was.decision&&(!eq(was.decision,r.decision)||was.status!==r.status)){bad('history-changed','the journal and its decision cannot be edited.');return}
+  if(was.decision)return;
+  if(!r.decision){if(!eq(was.waiting,r.waiting)||was.status!==r.status)bad('skipped-review','the review cannot be closed without a decision.');return}
+  if(me<0)bad('no-identity','your login is not linked to a team member, so it cannot decide this.');
+  else if(r.journal.reviewer!==me||r.decision.by!==me)bad('not-reviewer','only '+(people[r.journal.reviewer]||'the assigned reviewer')+' can decide this.');
+  else if(!['Approved','Returned'].includes(r.status)||r.decision.result!==r.status||r.waiting)bad('skipped-review','the decision and status do not match.');
+  else{
+   let problem='';if(r.status==='Approved')try{problem=core.evidence6(after,r)}catch{problem='The supporting workpaper is missing.'}
+   if(problem)bad('unsupported',problem);
+   else approvals.push({action:'workflow journal '+r.status.toLowerCase(),uid:r.id,name:r.title??null,reviewer:people[me]})
+  }
+ });
+ each('findings',()=>true,(r,was,bad)=>{
+  if(was?.decision){if(!eq(was.decision,r.decision))bad('history-changed','a decision cannot be edited.');return}
+  if(!r.decision)return;
+  if(me<0)bad('no-identity','your login is not linked to a team member, so it cannot decide this.');
+  else if(r.decision.by!==me)bad('not-author','the decision must be recorded under your own name.');
+  else if(r.decision.action!=='Confirmed'&&(was||r).agent?.owner!==me)bad('not-preparer','only '+(people[(was||r).agent?.owner]||'the assigned person')+' can handle this finding.');
+  else approvals.push({action:'finding '+String(r.decision.action).toLowerCase(),uid:r.id,name:r.agent?.name??null,by:people[me]})
+ })
 }
 // Variance explanations: gl10.notes[key] is newest first and append-only. Key is [period, company, account] plus 'year' for year-on-year.
 // Only the author adds a note, and only another team member signs off the latest one.
@@ -208,15 +282,20 @@ function reviewNotes(before,after,people,me,approvals,violations){
 // Content keys must not change while a decision is taken, or after approval without reopening.
 const recordSpecs=[
  {list:'adjust16',noun:'Adjustment',label:r=>r.vendor,content:['e','p','id','src','kind','vendor','invoice','expense','credit','value','owner','reviewer']},
- {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']}
+ {list:'schedules27',noun:'Schedule',label:r=>r.ref||r.name,content:['kind','e','name','ref','basis','fields','owner','reviewer']},
+ // Custom app records live on their page and use id. The page is part of the key, so a record cannot move between apps.
+ {list:'appRecords',noun:'App record',label:r=>r.label,content:['page','period','entity','values','files','review','owner','reviewer'],
+  rows:w=>(w?.studio?.pages||[]).filter(pg=>pg.app8).flatMap(pg=>(pg.rows||[]).map(r=>({...r,page:pg.id,uid:pg.id+'/'+r.id,label:pg.name+' · '+(r.values?.[pg.columns?.[0]?.key]||r.id)})))}
 ];
 function reviewRecords(spec,before,after,people,me,approvals,violations){
  const same=(a,b)=>spec.content.every(k=>JSON.stringify(a[k]??null)===JSON.stringify(b[k]??null));
- const old=new Map((before?.[spec.list]||[]).filter(r=>r?.uid).map(r=>[r.uid,r])),seen=new Set();
+ const list=w=>spec.rows?spec.rows(w):w?.[spec.list]||[];
+ const old=new Map(list(before).filter(r=>r?.uid).map(r=>[r.uid,r])),seen=new Set();
  const bad=(r,rule,text)=>violations.push({record:spec.list,uid:r.uid,name:spec.label(r)??null,preparer:people[r.owner]??null,reviewer:people[r.reviewer]??null,rule,message:spec.noun+' '+(spec.label(r)||r.uid)+': '+text});
  const ident=(r,who,text)=>me<0?(bad(r,'no-identity','your login is not linked to a team member, so it cannot '+text+'.'),false):who!==me?(bad(r,who===r.owner?'not-preparer':'not-reviewer','only '+(people[who]||'the assigned person')+' can '+text+'.'),false):true;
- for(const r of after?.[spec.list]||[]){
+ for(const r of list(after)){
   if(!r?.uid)continue;
+  if(seen.has(r.uid)){bad(r,'duplicate-id','this record appears twice.');continue}
   const was=old.get(r.uid),st=r.status,ws=was?.status;seen.add(r.uid);
   if(!was){
    if(['approved','returned','retired'].includes(st))bad(r,'created-approved','a record cannot be created already decided.');

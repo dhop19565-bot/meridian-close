@@ -24,8 +24,12 @@ Living record of where Meridian Close stands. **Update this file in every PR.** 
 
 Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close areas (reconciliations, variance, journals). No new product areas and no D365 connector work for now.
 
-1. Review and merge `feature/server-submission`.
-2. Extend server-side sign-off to the remaining browser-side approvals: Prepayments review items (`t.pp.items`) and custom app records (`studio`).
+1. Review and merge `feature/server-submission`, then `feature/server-prepay-app-reviews` (stacked).
+2. Balance sheet reconciliations, in this order (raised by Darcy, 2026-12-21):
+   a. Sign-off with explained differences. `act()` in model.js requires a zero gap and no open `items26`, so a normal bank rec with an uncleared payment cannot be signed. Allow it when open items explain the whole gap, and show them to the reviewer. Update the worker's `auto` and approval checks to match.
+   b. Feed Cash matching (bank31) into the bank reconciliation: statement balance as support, unmatched lines as open items.
+   c. Feed fixed asset, lease and bill schedules (schedules27) into their reconciliations.
+   d. Create missing reconciliations from a trial balance import, so new balance sheet accounts are not missed.
 3. Replace Basic auth with a sign-in page and an HttpOnly session cookie, with expiry and sign-out (audit sign-in and sign-out).
 4. Browser walkthrough of the D365 flow (needs Darcy signed in to the Claude browser). Test page: https://claude.ai/artifact/ADHXDWqE6aGrXGuVxK4hg3
 5. **Paused:** the live D365 connector. PR #5 (`feature/d365-odata`) is parked, unmerged. It can't be tested without a sandbox tenant, and Darcy is not using employer systems.
@@ -38,6 +42,12 @@ Priority (Darcy, 2026-12-21): server-side controls, then depth in the core close
 - Which D365 financial dimensions and dimension order does the target setup use? The importer currently defaults to MainAccount-BusinessUnit-Department-CostCenter and takes the order as an option.
 
 ## Log
+
+### 2026-12-21: Worker-enforced prepayment, app record, workflow journal and finding reviews (Claude Code, branch feature/server-prepay-app-reviews, stacked on feature/server-submission)
+
+- worker.cjs: `reviewPrepayments`, `reviewRuns` and an `appRecords` entry in `recordSpecs` (specs can now supply `rows(w)`). `derived()` replaces the blanket evidence exemption for prepayment and linked-app tasks.
+- Duplicate record IDs are refused.
+- test-controls.cjs drives these through the app's own functions (`template6`, `decide6`, `decide7`, `store8`, `decide8`).
 
 ### 2026-12-21: Worker-enforced task submission (Claude Code, branch feature/server-submission)
 
