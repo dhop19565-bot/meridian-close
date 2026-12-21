@@ -110,11 +110,12 @@ function coverScore(context){
  const scores=words(context).slice(-7).filter(w=>good.counts.has(w)||bad.counts.has(w));
  return scores.reduce((s,w)=>s+Math.log(((good.counts.get(w)||0)+1)*(bad.n+90)/(((bad.counts.get(w)||0)+1)*(good.n+90))),0)
 }
-const dPattern=/\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+[a-zA-Z]{3,9}[\s,-]+\d{4})\b/gi;
+const dPattern=/\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2}(?![\d./-]))|\d{1,2}(?:st|nd|rd|th)?[\s-]+[a-zA-Z]{3,9}[\s,-]+\d{4})\b/gi;
 function parseUK(text){
  const parts=text.toLowerCase().replace(/(\d)(st|nd|rd|th)\b/,'$1').split(/[.,/\s-]+/);
  if(parts.length!==3)return '';
  let [d,m,y]=parts;if(d.length===4)[d,y]=[y,d];
+ if(y.length===2)y='20'+y;
  if(/[a-z]/.test(m))m=String(1+'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(m.slice(0,3)));
  const date=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');
  return dateOK(date)?date:''

@@ -22,35 +22,102 @@ function share16(value,rows){
  for(const r of [...parts].sort((a,b)=>a.rest===b.rest?a.i-b.i:a.rest>b.rest?-1:1).slice(0,left))r.v++;
  return parts.filter(r=>r.v).map(({led,v})=>({led,v}))
 }
+// Regular bills found by account, dimensions and amount, so a supplier name helps but is not needed. months holds this month's lines, then
+// the last three. A regular bill has one line in each of the last three months within a quarter of each other: from one supplier, or, where
+// the wording changes or gives no name, the lines that fit best. Each comes back with this month's line if there is one.
+const booked16=/\b(accru\w*|rev|revers\w*|reclass\w*|recode|corr|correction|prepa\w*|release)\b/i;
+const ended16=/\b(final (invoice|bill|account|payment)|last (invoice|bill)|terminat\w*|cancel\w*|contract end\w*|ceased|closing account)\b/i;
+function regular16(months,prefix='5,6,7,8',min=0){
+ const starts=prefix.split(',').map(k=>k.trim()),cost=l=>l.v>=Math.max(min,10000)&&starts.some(k=>l.a.startsWith(k))&&!booked16.test(l.text||''),name=l=>same11(l.party||party16(l.text));
+ const [now,...before]=months.map(rows=>rows.filter(cost)),close=(...v)=>Math.max(...v)*4<=Math.min(...v)*5,led=l=>l.led||l.a,at=before.map(rows=>group11(rows,led)),used=new Set(),out=[];
+ if(before.some(b=>!b.length))return out;
+ // One supplier first, so that a named series is never broken up by a line that only happens to fit.
+ // Closest fits go first, because a line can belong to one series only.
+ const spread=h=>Math.max(...h.map(l=>l.v))/Math.min(...h.map(l=>l.v));
+ for(const strict of [true,false]){
+  const history=r=>{
+   const fits=at.slice(1).map(m=>(m.get(led(r))||[]).filter(l=>!used.has(l)&&close(l.v,r.v)&&(!strict||name(l)===name(r))).sort((a,b)=>Math.abs(a.v-r.v)-Math.abs(b.v-r.v))[0]);
+   return fits.every(Boolean)&&close(r.v,...fits.map(l=>l.v))?[r,...fits]:null
+  };
+  const open=before[0].filter(r=>!used.has(r)&&(!strict||name(r))).map(r=>({r,h:history(r)})).filter(x=>x.h).sort((a,b)=>spread(a.h)-spread(b.h));
+  for(const {r} of open){
+   const h=used.has(r)?null:history(r);if(!h)continue;
+   h.forEach(l=>used.add(l));out.push({history:h,name:strict?name(r):'',led:led(r),a:r.a,mean:Math.round(h.reduce((n,l)=>n+l.v,0)/3),exact:new Set(h.map(l=>l.v)).size===1})
+  }
+ }
+ // The dimensions change too, but one line for exactly this amount is on the account every month.
+ const only=(m,r)=>{const g=m.filter(l=>l.a===r.a&&l.v===r.v);return g.length===1&&!used.has(g[0])?g[0]:null};
+ for(const r of before[0]){const h=used.has(r)?[]:before.map(m=>only(m,r));if(h.length&&h.every(Boolean)){h.forEach(l=>used.add(l));out.push({history:h,name:'',any:true,led:led(r),a:r.a,mean:r.v,exact:true})}}
+ const taken=new Set(),lo=s=>Math.min(...s.history.map(l=>l.v))*.75,hi=s=>Math.max(...s.history.map(l=>l.v))*1.35;
+ const find=(s,test)=>now.filter(l=>!taken.has(l)&&l.v>=lo(s)&&l.v<=hi(s)&&test(l)).sort((a,b)=>Math.abs(a.v-s.mean)-Math.abs(b.v-s.mean))[0];
+ const place=(k,test)=>{for(const s of out)if(!s.now&&!s.moved){const l=find(s,l=>test(s,l));if(l){taken.add(l);s[k]=l}}};
+ const dims=l=>led(l).split('-').slice(1).join('-');
+ place('now',(s,l)=>s.name&&name(l)===s.name&&led(l)===s.led);place('now',(s,l)=>s.any&&l.a===s.a&&l.v===s.mean);place('now',(s,l)=>!s.name&&led(l)===s.led);place('now',(s,l)=>s.name&&name(l)===s.name&&l.a===s.a);
+ // On another account: the same supplier and dimensions, or with no name exactly the usual amount and dimensions.
+ place('moved',(s,l)=>l.a!==s.a&&dims(l)===dims(s.history[0])&&(s.name?name(l)===s.name:!s.any&&s.exact&&l.v===s.mean&&dims(l)));
+ for(const s of out)s.ended=!s.now&&!s.moved&&ended16.test(s.history[0].text||'');
+ return out
+}
+// Service dates in a ledger description, which is short and rarely says what its dates are. As well as two dates it reads a run of months
+// (Jan-Mar 2027), a quarter (Q1 2027) and one later month named on its own (January 2027). Quarters are calendar quarters.
+const month16='(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec|january|february|march|april|august|september|october|november|december)',join16='\\s*(?:to|until|thru|through|[-–—/])\\s*';
+function cover16(text,p){
+ const span=detectDates(text);if(span.end||/\b(due|payable|terms|order(ed)?|deliver(y|ed)|settle\w*)\b/i.test(text))return span;
+ const dates=[...text.matchAll(dPattern)],n=m=>1+'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.slice(0,3).toLowerCase())/3,make=(y1,m1,y2,m2)=>{const s=y1+'-'+String(m1).padStart(2,'0'),e=y2+'-'+String(m2).padStart(2,'0');return s<=e?{start:s+'-01',end:lastDate(e),context:text}:span};
+ if(dates.length===2){
+  const [a,b]=dates,start=parseUK(a[0]),end=parseUK(b[0]);
+  return start&&end&&start<=end&&new RegExp('^'+join16+'$','i').test(text.slice(a.index+a[0].length,b.index))?{start,end,context:text}:span
+ }
+ if(dates.length)return span;
+ const run=new RegExp('\\b'+month16+'(?:\\s+(20\\d\\d))?'+join16+month16+'\\s+(20\\d\\d)\\b','i').exec(text);
+ if(run){const y2=+run[4],y1=run[2]?+run[2]:n(run[1])>n(run[3])?y2-1:y2;return make(y1,n(run[1]),y2,n(run[3]))}
+ const quarter=/\bQ([1-4])\s*[-/ ]?\s*(20\d\d)\b/i.exec(text)||(/\b(20\d\d)\s*[-/ ]?\s*Q([1-4])\b/i.exec(text)||[]).slice(0,3).map((v,i,a)=>[v,a[2],a[1]][i]);
+ if(quarter?.[1])return make(+quarter[2],quarter[1]*3-2,+quarter[2],quarter[1]*3);
+ const one=[...text.matchAll(new RegExp('\\b'+month16+'\\s+(20\\d\\d)\\b','ig'))];
+ if(one.length===1){const s=make(+one[0][2],n(one[0][1]),+one[0][2],n(one[0][1]));if(s.start>lastDate(p))return s}
+ return span
+}
+// Last month's accruals with no reversal on the same account since. Each reversal answers one accrual.
+function unreversed16(w,e,p){
+ const last=rows16(w,e,previous10(p)),now=rows16(w,e,p),policy=settings16(w),credit=new Set([policy.credit,(w.d365accrual||'').split('-')[0]].filter(Boolean)),starts=policy.prefix.split(',').map(k=>k.trim());
+ if(!now.length)return [];
+ const cost=l=>starts.some(k=>l.a.startsWith(k)),vouchers=group11(last,l=>l.j),key=l=>JSON.stringify([l.led||l.a,Math.abs(l.v)]),back=group11([...last,...now].filter(l=>cost(l)&&l.v<0),key),out=[];
+ for(const [voucher,lines] of vouchers){
+  if(!lines.some(l=>/\baccru/i.test(l.text||'')||l.v<0&&credit.has(l.a))||lines.some(l=>/^\s*(rev|revers)/i.test(l.text||'')))continue;
+  for(const l of lines)if(cost(l)&&l.v>0){const hits=back.get(key(l));if(hits?.length)hits.shift();else out.push({e,p,voucher,date:l.d,account:l.a,v:l.v,text:l.text||l.party||''})}
+ }
+ return out.sort((a,b)=>b.v-a.v)
+}
 function candidates16(w,e,p){
  const policy=settings16(w),now=rows16(w,e,p),src=rev16(w,e,p),out=[];
  if(!now.length)return out;
- const who=l=>who16(w,l),valid=r=>r.v>0&&who(r)&&policy.prefix.split(',').some(k=>r.a.startsWith(k.trim()));
+ const who=l=>who16(w,l),valid=r=>r.v>0&&who(r)&&!booked16.test(r.text||'')&&policy.prefix.split(',').some(k=>r.a.startsWith(k.trim()));
  const key=r=>JSON.stringify([same11(who(r))||norm16(who(r)),r.a]);
  const previous=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(valid),key));
  const existing=new Set(now.filter(who).map(key));
+ const regular=regular16(periods16(p).map(m=>rows16(w,e,m)),policy.prefix),settled=new Set(regular.filter(s=>s.now||s.moved||s.ended).flatMap(s=>s.history));
  const accepted=w.months[p]?.tasks.find(t=>t.entity===e&&t.pp)?.pp?.items||[];
  for(const [k,group] of previous[0]){
   if(existing.has(k)||!previous.every(g=>g.has(k)))continue;
   const r=group[0],history=previous.map(g=>g.get(k)),values=history.map(lines=>totals10(lines).net);
   const value=Math.round(values.reduce((a,b)=>a+b,0)/3);
-  if(value<policy.min||!Number.isSafeInteger(value))continue;
+  // A supplier whose spending jumps about has no usual month to accrue, and one whose last bill says it is final has stopped.
+  if(value<policy.min||!Number.isSafeInteger(value)||Math.max(...values)>2*Math.min(...values)||!same11(who(r))||group.some(l=>settled.has(l)||ended16.test(l.text||'')))continue;
   const code=led16(history[0]);
   const warning=[now.some(x=>x.a===r.a&&!x.party&&!(w.gl10?.d365codes&&x.text)||x.a===policy.credit&&norm16(x.party)===norm16(who(r)))&&'Possible current accrual or uncoded supplier. Check the ledger.',code.length>1&&'Split across '+code.length+' sets of dimensions, like last month.'].filter(Boolean).join(' ');
   out.push({id:key11(e,p,'acc',k),kind:'Accrual',e,p,src,vendor:who(r),expense:r.a,led:code[0].led,...(code.length>1&&{weights:code}),value,credit:policy.credit,history:history.flat(),values,warning,reason:new Set(values).size===1?'Same cost for three months':'Three-month mean'})
  }
- // The wording can change every month while the amount does not: one line for exactly this amount on this account in each of the last
- // three months, none this month, and not already suggested by name.
- const cost=l=>l.v>=policy.min&&policy.prefix.split(',').some(k=>l.a.startsWith(k.trim())),fixed=l=>JSON.stringify([l.a,l.v]),byValue=periods16(p).slice(1).map(m=>group11(rows16(w,e,m).filter(cost),fixed)),paid=new Set(now.filter(cost).map(fixed)),named=new Set(out.flatMap(r=>r.history));
- for(const [k,[r]] of byValue[0]){
-  const history=byValue.map(g=>g.get(k)||[]);
-  if(paid.has(k)||history.some(g=>g.length!==1)||named.has(r))continue;
-  if(new Set(history.map(g=>key(g[0]))).size===1)continue;
-  out.push({id:key11(e,p,'acc','amount',k),kind:'Accrual',e,p,src,vendor:who(r)||r.text||'Unnamed cost',expense:r.a,led:r.led||r.a,value:r.v,credit:policy.credit,history:history.flat(),values:history.map(()=>r.v),warning:'The descriptions differ each month, so check these are one supplier.',reason:'Same amount for three months'})
+ // Regular bills the names alone cannot show: no supplier in the text, wording that changes, a supplier with other bills this month,
+ // or one of several weekly bills.
+ const named=new Set(out.flatMap(r=>r.history));
+ for(const s of regular){
+  if(s.now||s.moved||s.ended||s.mean<policy.min||s.history.some(l=>named.has(l)))continue;
+  const r=s.history[0],values=s.history.map(l=>l.v);
+  out.push({id:key11(e,p,'acc','regular',s.led,r.j,r.id||''),kind:'Accrual',e,p,src,vendor:who(r)||r.text||'Unnamed cost',expense:r.a,led:s.led,value:s.mean,credit:policy.credit,history:s.history,values,warning:s.name?existing.has(key(r))?'This supplier has other bills this month, but none like this one.':'':'Matched on account and amount, not on a supplier name. Check these are one supplier.',reason:s.exact?'Same amount for three months':'Similar amount for three months'})
  }
  for(const [i,r] of now.entries()){
   if(!valid(r)||r.v<policy.min||!r.ref)continue;
-  const span=detectDates(r.text||'');
+  const span=cover16(r.text||'',p);
   if(!span.end&&!/\b(annual|prepaid|policy|insurance|licen[cs]e|subscription|cover|quarterly|service period)\b/i.test(r.text||''))continue;
   if(span.end&&span.end<=lastDate(p))continue;
   const item={vendor:who(r),led:r.led||r.a,invoice:r.ref,voucher:r.j,net:r.v,expense:r.a,posted:p,start:span.start,end:span.end,basis:policy.basis,text:r.text||''};
@@ -94,6 +161,10 @@ function desk16(){
  const list=['Adjustments',...modules16.map(m=>m.name+(m.id==='J'&&waiting?' ('+waiting+')':''))];
  return `<div class="gl11 desk16">${db.lab16?'<div class="pair lab24"><div><strong>Close lab · Fictional data</strong><small>Start with Example Insurance, then open Approvals and switch to the reviewer. Use Workspace settings to return.</small></div>'+b('Workspaces','settings','','link')+'</div>':''}${tabs30(list)}${view16?modules16[view16-1].body():adjust16()}</div>`
 }
+function late16(){
+ const list=scope16().flatMap(e=>unreversed16(db,e,db.period));if(!list.length)return '';
+ return `<section class="surface"><h3>Accruals from ${fmt(previous10(db.period),true)} not reversed · ${list.length}</h3><p>Nothing on the same account takes these back out. If the bill has also arrived, the cost is counted twice.</p>${list.slice(0,50).map(r=>`<div class="item16"><div><strong>${esc(r.text||r.voucher)}</strong><small>${esc(entities[r.e])} · ${esc(r.account)}</small></div><div>${esc(r.voucher)}<small>${esc(r.date)}</small></div><strong>${gbp(r.v)}</strong></div>`).join('')}${list.length>50?`<p>${list.length-50} more, smallest last.</p>`:''}</section>`
+}
 function adjust16(){
  const all=scope16().flatMap(e=>candidates16(db,e,db.period));
  queue16=all.filter(r=>!db.adjust16?.some(a=>a.id===r.id&&a.src===r.src&&a.status!=='returned'));
@@ -102,7 +173,7 @@ function adjust16(){
  return `<section class="intro9 pair"><div><strong>Review potential adjustments</strong><p>Each scan checks supplier history and future service dates. No journals are posted.</p></div><div class="tools">${btn15('Scan again','Scan','refresh')}${btn15('Detection rules','Rules','grid')}</div></section>
  <div class="stats11 surface">${[['Suggestions',queue16.length],['Possible accruals',gbp(count('Accrual'))],['Possible deferrals',gbp(count('Prepayment'))],['Minimum',gbp(settings16(db).min)]].map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>
  <section class="surface">${queue16.length?queue16.map((r,i)=>`<div class="item16"><div><strong>${esc(r.vendor)}</strong><small>${esc(entities[r.e])} · ${esc(r.expense)} · ${r.kind}</small></div><div>${esc(r.reason)}<small>${esc(r.warning||r.invoice||'No named posting this month')}</small></div><strong>${r.blocked?'Check split':gbp(r.value)}</strong>${btn15('Review','Review:'+i,'right','link')}</div>`).join(''):`<div class="empty10"><h2>No outstanding suggestions</h2><p>Use the sample workspace or import a full GL. Recurring cost checks need three prior months plus this month. Include supplier names, invoice references and descriptions.</p><div class="tools">${service4?.access||db.lab16?'':btn15('Open Close lab','Lab','grid','primary')}${glb('Import GL','Import','upload')}</div></div>`}</section>
- <p>Estimates exclude unresolved splits and undated invoices. Verify services were received, check late invoices, contracts, disposals and existing journals before submitting.</p>
+ ${late16()}<p>Estimates exclude unresolved splits and undated invoices. Verify services were received, check late invoices, contracts, disposals and existing journals before submitting.</p>
  ${skipped.length?`<details><summary>Excluded · ${skipped.length}</summary>${skipped.map(r=>`<p>${esc(r.vendor)} · ${esc(r.note)} ${btn15('Restore','Restore:'+db.adjust16.indexOf(r),'','link')}</p>`).join('')}</details>`:''}`
 }
 // D365 accounts for the exported journal. The expense side keeps its main account, because GL checks compare main accounts.
