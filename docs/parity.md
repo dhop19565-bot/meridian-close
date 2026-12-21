@@ -27,7 +27,7 @@ Checked against both vendors' public pages on 2026-12-21. Neither product was us
 | 9 | Materiality thresholds on reconciliations | Yes | Yes | Built |
 | 10 | Revalue foreign currency balances | Yes | Yes | Built |
 | 11 | Company books in another currency, and group translation | Yes | Yes | To do |
-| 12 | Second reviewer on journals and adjustments | Yes | Yes | To do |
+| 12 | Second reviewer on journals and adjustments | Yes | Yes | Built |
 | 13 | Matching sets that update a reconciliation | Yes | Yes | To do |
 | 14 | Email notifications, and direct messages | Yes | Yes | To do |
 

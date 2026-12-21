@@ -44,6 +44,14 @@ Priority (Darcy, 2026-12-21): **"keep building until we have numeric and floqast
 
 ## Log
 
+### 2026-12-21: Second reviewer on journals and adjustments (Claude Code, branch feature/second-reviewer-journals)
+
+- Journals and suggested adjustments take an optional second reviewer, using the same `reviewer2` and `first44` fields as close tasks. A return, edit or reopen clears the first review.
+- The close lead can require two reviewers from an amount (`db.secondFrom47`, Finance desk > Close control). It is checked on submission and approval, in the app and by the worker.
+- The worker's shared record rules (`reviewRecords`) handle both reviews for any record type with `reviewer2`. The amount rule needs `value` in `recordSpecs`.
+- Journals waiting for review, or sent back, now show in each person's work list. Only adjustments did before.
+- Tests: test-second-journals.cjs, and a signed-in run in Chromium.
+
 ### 2026-12-21: Foreign currency balances (Claude Code, branch feature/currency-balances)
 
 - Finance desk > Currency (dist/currency46.js). Month-end rates with a source (`db.rates46`), balances in their own currency (`db.fx46`), the revaluation against the sterling ledger, a draft journal, and support for the reconciliation.

@@ -129,7 +129,7 @@ function review16(i){
  ${pp?`<div class="cols">${input('from16','Service from',r.start,'type="date"')}${input('to16','Service to',r.end,'type="date"')}</div>${pick4('basis16','Allocation',{daily:'Inclusive days',monthly:'Equal complete months'},r.basis)}
  <label>Optional invoice · PDF or text<input id="invoice16" type="file" accept=".pdf,.txt"></label>${area('source16','Invoice text or ledger description',r.text)}
  <div class="tools">${btn15('Read dates locally','Read')}${service4?.ai?btn15('Send text to OpenAI for dates','AI'):''}${btn15('Recalculate','Calc','refresh')}</div><p id="result16">${gbp(r.value)} to defer</p>`:`<p>Mean of ${r.values.map(gbp).join(', ')}. No matching supplier on this account in ${fmt(r.p,true)}.</p>${input('value16','Estimated accrual (£)',amount(r.value))}`}
- ${fields16(r)}${area('reason16','Basis and evidence reference, or reason to exclude')}${pick4('review16','Reviewer',team,db.actor===db.lead?(db.actor+1)%team.length:db.lead)}
+ ${fields16(r)}${area('reason16','Basis and evidence reference, or reason to exclude')}${pick4('review16','Reviewer',team,db.actor===db.lead?(db.actor+1)%team.length:db.lead)}${pick47('second16')}
  <label class="ack9"><input type="checkbox" id="ack16">I checked the source, coverage, cut-off and existing entries.</label>
  <div class="tools">${btn15('Exclude','Exclude')}${r.blocked?'':btn15('Submit for review','Submit','check','primary')}</div></div>`)
 }
@@ -145,13 +145,14 @@ async function submit16(skip){
  if(!reason||!skip&&(reviewer===db.actor||!team[reviewer]||!$('#ack16').checked||r.blocked))throw Error('Provide a basis and confirm checks with a separate reviewer. Exclusions need a reason.');
  const item=skip?{...r}:accounts16(r.kind==='Accrual'?{...r,value:money10(val('value16'))}:checked16(r));
  if(!skip&&(!(item.value>0)||item.expense===item.credit&&item.kind==='Accrual'))throw Error('Check the amount and account mapping.');
+ const reviewer2=skip?null:read47('second16',db.actor,reviewer,item.value);
  if(d.loading)throw Error('Wait for invoice text to load.');
  if(d.busy)return;
  d.busy=true;
  try{
   if(!skip&&d.file)item.file=await archiveFile(d.file);
   if(!panel.open||d!==draft16||d.w!==db||d.actor!==db.actor||r.p!==db.period||r.src!==rev16(db,r.e,r.p)||db.adjust16?.some(a=>a.id===r.id&&a.src===r.src&&a.status!=='returned'))throw Error('Refresh this proposal first.');
-  (db.adjust16??=[]).unshift({...item,owner:db.actor,reviewer,note:reason,status:skip?'excluded':'submitted',uid:crypto.randomUUID(),at:new Date().toISOString()});
+  (db.adjust16??=[]).unshift({...item,owner:db.actor,reviewer,reviewer2,note:reason,status:skip?'excluded':'submitted',uid:crypto.randomUUID(),at:new Date().toISOString()});
   if(!skip&&item.bal)db[item.kind==='Prepayment'?'d365prepaid':'d365accrual']=item.bal;
   note(month(),null,db.actor,(skip?'Excluded ':'Submitted ')+r.kind+' · '+r.vendor+' · '+reason);
   draft16=null;finish(skip?'Excluded with reason':'Submitted to '+team[reviewer])

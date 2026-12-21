@@ -52,7 +52,7 @@ const reversals36=()=>{const p=previous10(db.period);return (db.journals36||[]).
 // Work left this month: undecided journals, approved ones not yet seen in the GL, and reversals not yet seen.
 const open36=()=>list36().filter(r=>r.status!=='approved'||!match36(r).exact).length+reversals36().filter(r=>!match36(r,true).exact).length+due36().length;
 function export36(rows){
- return rows.flatMap(r=>[false,...(r.reverse?[true]:[])].flatMap(rev=>r.lines.map(l=>{const v=rev?-l.v:l.v;return [rev?nextPeriod(r.p)+'-01':r.date,entities[r.e],r.uid,rev?'Reversal':'Journal',r.name,'',l.a,v>0?amount(v):'0.00',v<0?amount(-v):'0.00',team[r.owner],team[r.reviewer],l.text||r.basis]})))
+ return rows.flatMap(r=>[false,...(r.reverse?[true]:[])].flatMap(rev=>r.lines.map(l=>{const v=rev?-l.v:l.v;return [rev?nextPeriod(r.p)+'-01':r.date,entities[r.e],r.uid,rev?'Reversal':'Journal',r.name,'',l.a,v>0?amount(v):'0.00',v<0?amount(-v):'0.00',team[r.owner],reviewerNames(r),l.text||r.basis]})))
 }
 // Microsoft's General journal entity, imported through Data management. The entity has no company column, so there is one file per
 // company, imported while in that legal entity. Vouchers and batches are placeholders that D365 replaces from its number sequences.
@@ -94,7 +94,7 @@ function body36(){
  const rows=list36(),due=due36(),back=reversals36();
  return `<div class="intro9 pair"><div><strong>Journals</strong><p>Write or paste a journal, have someone else approve it, then upload the export to your ERP. Import the GL afterwards to confirm it posted, matched on the reference in the line description. Nothing is posted from here.</p></div><div class="tools">${ready36().length?btn15('Export '+ready36().length+' approved','X36Export','download'):''}${btn15('New journal','X36New','plus','primary')}</div></div>
  ${due.length?`<div class="pair intro9"><p>${due.length} recurring journal${due.length>1?'s':''} from ${fmt(previous10(db.period),true)} not yet prepared.</p>${btn15('Create '+(due.length>1?'drafts':'draft'),'X36Repeat','refresh')}</div>`:''}
- <section class="surface">${rows.map(r=>`<div class="item16"><div><strong>${esc(r.name)}</strong><small>${esc(entities[r.e])} · ${esc(r.date)}${r.reverse?' · Reversing':''}${r.repeat?' · Monthly':''}</small></div><div>${state36(r)}<small>${esc(team[r.owner])} → ${esc(team[r.reviewer])}</small></div><strong>${gbp(total36(r))}</strong>${btn15('Open','X36Open:'+r.uid,'right','link')}</div>`).join('')||'<div class="empty10"><h2>No journals this month</h2><p>Suggested accruals and deferrals stay under Adjustments.</p></div>'}</section>
+ <section class="surface">${rows.map(r=>`<div class="item16"><div><strong>${esc(r.name)}</strong><small>${esc(entities[r.e])} · ${esc(r.date)}${r.reverse?' · Reversing':''}${r.repeat?' · Monthly':''}</small></div><div>${state36(r)}<small>${names47(r)}</small></div><strong>${gbp(total36(r))}</strong>${btn15('Open','X36Open:'+r.uid,'right','link')}</div>`).join('')||'<div class="empty10"><h2>No journals this month</h2><p>Suggested accruals and deferrals stay under Adjustments.</p></div>'}</section>
  ${back.length?`<h3>Reversals due ${esc(db.period)}-01</h3><section class="surface">${back.map(r=>`<div class="item16"><div><strong>${esc(r.name)}</strong><small>${esc(entities[r.e])}</small></div><span>${match36(r,true).status}</span><strong>${gbp(total36(r))}</strong>${btn15('Open','X36Open:'+r.uid,'right','link')}</div>`).join('')}</section>`:''}`
 }
 let draft36=null;
@@ -108,7 +108,7 @@ function form36(r){
  ${area('basis36','Reason and evidence reference',r?.basis||'')}
  ${(r?.files||[]).map((f,i)=>`<label class="ack9"><input id="keep36${i}" type="checkbox" checked>Keep ${esc(f.name)}</label>`).join('')}
  <label>Supporting files · up to 25 MB each<input id="files36" type="file" multiple></label>
- ${pick4('reviewer36','Reviewer',team,r?.reviewer??(db.actor+1)%team.length)}
+ ${pick4('reviewer36','Reviewer',team,r?.reviewer??(db.actor+1)%team.length)}${pick47('second36',r)}
  ${btn15('Check journal','X36Preview','right','primary')}</div>`)
 }
 function read36(old){
@@ -117,18 +117,19 @@ function read36(old){
  if(!dateOK(r.date)||r.date.slice(0,7)!==db.period)throw Error('Use a posting date in '+fmt(db.period,true)+'.');
  if(!r.name||!r.basis)throw Error('Add a name, and a reason with its evidence.');
  if(!scope16().includes(r.e)||!team[r.reviewer]||r.reviewer===r.owner)throw Error('Choose a company and a separate reviewer.');
+ r.reviewer2=read47('second36',r.owner,r.reviewer,total36(r));r.first44=null;
  return r
 }
 function open36View(r,preview=false){
  const warn=r.status==='approved'?[]:warnings36(r),m=r.status==='approved'?match36(r):null,mine=r.owner===db.actor;
- show('Journal · '+entities[r.e],`<div class="wp9 gl11 wide27"><h2>${esc(r.name)}</h2><p>${preview?'Not submitted yet':state36(r)} · ${esc(r.date)} · ${esc(team[r.owner])} → ${esc(team[r.reviewer])}${preview?'':' · '+ref36(r)}</p>
+ show('Journal · '+entities[r.e],`<div class="wp9 gl11 wide27"><h2>${esc(r.name)}</h2><p>${preview?'Not submitted yet':state36(r)} · ${esc(r.date)} · ${names47(r)}${preview?'':' · '+ref36(r)}${r.first44?' · First review by '+esc(team[r.first44.by]):''}</p>
  <p>${esc(r.basis)}</p>${r.reverse?`<p>Reverses on ${nextPeriod(r.p)}-01.</p>`:''}${r.repeat?'<p>Prepared again every month.</p>':''}
  ${(r.files||[]).map((f,i)=>preview?`<p>${esc(f.name)}</p>`:btn15(f.name,'X36File:'+r.uid+'|'+i,'download','link')).join('')||'<p>No supporting files.</p>'}
  ${warn.map(w=>`<p class="warn">${esc(w)}</p>`).join('')}
  ${table11(['Account','#Debit','#Credit','Description'],r.lines.map(l=>`<tr><td>${esc(l.a)}</td>${num11(l.v>0?gbp(l.v):'')}${num11(l.v<0?gbp(-l.v):'')}<td>${esc(l.text)}</td></tr>`).join('')+`<tr><td><strong>Total</strong></td>${num11(gbp(total36(r)))}${num11(gbp(total36(r)))}<td></td></tr>`)}
  ${m&&m.actual.length&&!m.exact?`<p class="warn">The GL has this journal's ID but not the same lines, date or single voucher.</p>${m.actual.map(l=>`<p>${esc(l.d+' · '+l.j+' · '+l.a)} · ${gbp(l.v)}</p>`).join('')}`:''}
  ${preview?`<div class="tools">${btn15('Edit','X36Back')}${btn15('Submit for review','X36Submit','check','primary')}</div>`:
- r.status==='submitted'?(r.reviewer===db.actor?area('reply36','Review note')+`<div class="tools">${btn15('Return','X36Return:'+r.uid)}${btn15('Approve','X36Approve:'+r.uid,'check','primary')}</div>`:btn15('Switch to '+team[r.reviewer],'X36Switch:'+r.uid,'people')):
+ r.status==='submitted'?(reviewerNow(r)===db.actor?area('reply36','Review note')+`<div class="tools">${btn15('Return','X36Return:'+r.uid)}${btn15(approve47(r),'X36Approve:'+r.uid,'check','primary')}</div>`:btn15('Switch to '+team[reviewerNow(r)],'X36Switch:'+r.uid,'people')):
  ['draft','returned'].includes(r.status)?(mine?btn15('Edit and submit','X36Edit:'+r.uid,'','primary'):btn15('Switch to '+team[r.owner],'X36Switch:'+r.uid,'people')):
  r.export25?`<p>Exported ${esc(r.export25.at.slice(0,10))} by ${esc(team[r.export25.by])}. Correct it with a new journal.</p>${m.actual.length?'':area('reply36','Reason for another copy')+btn15('Download another copy','X36Copy:'+r.uid,'download')}`:
  mine&&!m.actual.length?area('reply36','Reason to reopen')+btn15('Reopen','X36Reopen:'+r.uid):''}
@@ -168,7 +169,7 @@ function handle36(a,x){
   const from=due36();if(!from.length)throw Error('No recurring journals to prepare.');
   for(const r of from){
    const day=r.date===lastDate(r.p)?lastDate(db.period):[db.period+r.date.slice(7),lastDate(db.period)].sort()[0];
-   const copy={uid:id4(),e:r.e,p:db.period,date:day,name:r.name,lines:structuredClone(r.lines),reverse:r.reverse,repeat:true,from:r.uid,basis:r.basis,owner:r.owner,reviewer:r.reviewer,status:'draft',history:[]};
+   const copy={uid:id4(),e:r.e,p:db.period,date:day,name:r.name,lines:structuredClone(r.lines),reverse:r.reverse,repeat:true,from:r.uid,basis:r.basis,owner:r.owner,reviewer:r.reviewer,reviewer2:second(r),status:'draft',history:[]};
    db.journals36.push(copy);log36(copy,'drafted','from '+r.p)
   }
   return finish(from.length+' draft'+(from.length>1?'s':'')+' created. Check each amount before submitting.')
@@ -184,21 +185,23 @@ function handle36(a,x){
  }
  const r=(db.journals36||[]).find(r=>r.uid===x);if(!r||!scope16().includes(r.e))throw Error('Journal not found.');
  if(a==='Open')return open36View(r);
- if(a==='Switch'){actAs(r.status==='submitted'?r.reviewer:r.owner);persist();render();return open36View(r)}
+ if(a==='Switch'){actAs(r.status==='submitted'?reviewerNow(r):r.owner);persist();render();return open36View(r)}
  if(a==='Edit'){
   if(r.owner!==db.actor||!['draft','returned'].includes(r.status)||r.p!==db.period)throw Error('Only the preparer can edit a draft or returned journal, in its own month.');
   draft36={w:db,old:r,files:[...r.files||[]]};return form36(r)
  }
  const reason=val('reply36').trim();
  if(a==='Approve'||a==='Return'){
-  if(r.status!=='submitted'||r.reviewer!==db.actor||r.owner===db.actor)throw Error('Use the assigned independent reviewer.');
+  if(r.status!=='submitted'||reviewerNow(r)!==db.actor||r.owner===db.actor)throw Error('Use the assigned independent reviewer.');
   if(a==='Return'&&!reason)throw Error('Explain why this needs changes.');
   if(a==='Approve'&&sum9(r.lines.map(l=>l.v)))throw Error('The journal does not balance.');
+  if(a==='Approve'&&firstReview47(db,r,total36(r),db.actor)){log36(r,'first review done',reason);return finish('Passed to '+team[r.reviewer2])}
+  if(a==='Return')r.first44=null;
   r.status=a==='Approve'?'approved':'returned';log36(r,r.status,reason);return finish('Journal '+r.status)
  }
  if(a==='Reopen'){
   if(r.status!=='approved'||r.owner!==db.actor||r.export25||match36(r).actual.length||!reason)throw Error('Only the preparer can reopen a journal that has not been exported, with a reason.');
-  r.status='returned';log36(r,'reopened',reason);return finish('Journal reopened')
+  r.status='returned';r.first44=null;log36(r,'reopened',reason);return finish('Journal reopened')
  }
  if(a==='Copy'){
   if(!r.export25||match36(r).actual.length||!reason)throw Error('Check the GL first and explain why another copy is needed.');
